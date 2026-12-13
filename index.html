@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>benetelrae — contours</title>
-<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Glowing spectrum, acid and survey-paper contour styles; resembles a music visualizer crossed with a topo map and a step sequencer.">
+<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Visitors can also load a LandXML TIN surface, such as a grading plan, and play real ground. Glowing spectrum, acid, survey-paper and black-and-grey mono contour styles; resembles a music visualizer crossed with a topo map and a step sequencer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f2efe6;--dim:#a9b3c2;--acc:#ff5c8a;--up:#5ef0b4;--upi:#04140d;--panel:rgba(6,8,16,.7);--edge:rgba(255,255,255,.2)}
+body.mono{--ink:#e8e8e8;--dim:#8c8c8c;--acc:#cfcfcf;--up:#ffffff;--upi:#000;--panel:rgba(0,0,0,.72);--edge:rgba(255,255,255,.18)}
+body.mono{background:#000}
 body.survey{--ink:#2a1a0e;--dim:#6b5440;--panel:rgba(246,241,229,.88);--edge:rgba(60,30,10,.28);--acc:#b4441a;--up:#1f7a4f;--upi:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#05060c;color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow:hidden}
@@ -17,6 +19,7 @@ button[aria-pressed=true],.primary{background:var(--acc);color:#14040a;border-co
 label.rng{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--dim);padding:0 6px}
 input[type=range]{accent-color:var(--acc);width:110px;height:44px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -28,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 03</span></header>
+<header>benetelrae<span>contours · study 04</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -52,7 +55,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </div>
 
 <style>
-#tools{position:fixed;left:14px;top:56px;width:212px;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tools{position:fixed;left:14px;top:56px;width:212px;max-height:calc(100dvh - 148px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #tools[hidden]{display:none}
 #tools .ttl{font-weight:700;font-size:14px}
 .seg,.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -61,10 +64,16 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #tools .rng{padding:0}
 #tools .rng input{flex:1;width:auto}
 .seed{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+#tools .sub{padding-top:10px;border-top:1px solid var(--edge)}
+#tools .two .btn{justify-content:center;padding:0 8px}
+#tools select{width:100%}
+#bSeedTerrain{justify-content:center}
+.val{font-size:13px;color:var(--ink);min-width:3.5em;font-variant-numeric:tabular-nums}
 .legend{margin:0;padding:10px 0 0;border-top:1px solid var(--edge);list-style:none;font-size:13px;line-height:1.45;color:var(--dim);display:grid;gap:6px}
 .legend b{color:var(--ink);font-weight:600}
 @media(max-width:700px){
-  #tools{top:50px;left:10px;right:10px;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
+  #surfInfo,#tools .sub{display:none}
+  #tools{max-height:none;top:50px;left:10px;right:10px;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
   #tools .ttl,.legend,.seed{display:none}
   #tools .rng input{width:80px;flex:none}
 }
@@ -81,11 +90,20 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <button id="bClear" title="Clear grading (C)">Clear</button>
   </div>
   <div class="seed">Terrain <b id="seedNum"></b><br><span id="seedInfo"></span></div>
+  <div class="ttl sub">Surface</div>
+  <div class="two">
+    <label class="btn" for="lxFile" title="Load a LandXML TIN surface">LandXML</label>
+    <button id="bDemo" title="Load a demo grading plan">Demo site</button>
+  </div>
+  <select id="surfPick" aria-label="Surface" hidden></select>
+  <button id="bSeedTerrain" hidden>Back to seed terrain</button>
+  <div id="surfInfo" class="seed" aria-live="polite"></div>
   <ul class="legend">
     <li><b>The sweeping line plays the map.</b></li>
     <li>Thick contours it crosses are notes. Higher ground, higher pitch.</li>
     <li>Thin contours are hats, so steep ground gets busy.</li>
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
+    <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
   </ul>
 </aside>
 
@@ -113,15 +131,17 @@ body.dragging #dropHint{display:grid}
   <button id="bChords" aria-pressed="false" title="Play each contour note as a triad (H)">Chords</button>
   <span id="status">Silent</span>
   <span class="sep"></span>
-  <label class="rng">Contours <input id="nRange" type="range" min="10" max="60" value="26"></label>
+  <label class="rng"><span id="nLbl">Contours</span> <input id="nRange" type="range" min="10" max="60" value="26"><span id="nVal" class="val">26</span></label>
   <select id="pal" aria-label="Style">
     <option value="0">Spectrum</option>
     <option value="1">Acid</option>
     <option value="2">Survey</option>
+    <option value="3">Mono</option>
   </select>
   <button id="bMute" aria-pressed="false">Mute</button>
 </nav>
 <input type="file" id="file" class="vh" accept="audio/*">
+<input type="file" id="lxFile" class="vh" accept=".xml,.landxml,application/xml,text/xml">
 <div id="dropHint">Drop to play</div>
 
 <script>
@@ -139,21 +159,35 @@ out vec4 o;
 uniform vec2 R;uniform float T;uniform float B[8];uniform vec4 M[64];uniform int MN;uniform float N;uniform int P;
 uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
 uniform vec4 WA;uniform vec4 WB;
+uniform sampler2D S;uniform vec4 SX;uniform vec4 SG;uniform vec2 SZ;
+float INS=1.;
 float hash(vec2 i){uvec2 q=uvec2(ivec2(i))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;return float(n)*(1./4294967295.);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.5,n=0.;for(int i=0;i<4;i++){s+=a*noise(p);n+=a;p=p*2.03+vec2(1.7,9.2);a*=WA.w;}return s/n;}
+float surf(vec2 p){
+  vec2 uv=(p-SX.xy)/SX.zw;
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){INS=0.;return 0.;}
+  vec2 g=uv*(SG.yz-1.);vec2 fl=floor(g);vec2 f=g-fl;ivec2 i=ivec2(fl);ivec2 i1=min(i+1,ivec2(SG.yz)-1);
+  float a=texelFetch(S,i,0).r,b=texelFetch(S,ivec2(i1.x,i.y),0).r,c=texelFetch(S,ivec2(i.x,i1.y),0).r,d=texelFetch(S,i1,0).r;
+  if(min(min(a,b),min(c,d))<-1e29){INS=0.;return 0.;}
+  return (mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-SZ.x)/SZ.y;
+}
 float height(vec2 p){
   float bass=B[0]+B[1]*.6;float mid=(B[2]+B[3]+B[4])/3.;float hi=(B[5]+B[6]+B[7])/3.;
-  vec2 q=p*WA.x+Z;float tf=T*WB.z;
-  vec2 w=vec2(fbm(q*1.2+tf*.04),fbm(q*1.2+vec2(5.2,1.3)-tf*.035));
-  float h0=fbm(q*1.4+w*(WA.y+bass*1.2));
-  float h=mix(h0,1.-abs(h0*2.-1.),WA.z)*.9;
-  h-=WB.x*dot(p,p)*.12;
-  float r=length(p);
-  h+=bass*.35*exp(-r*r*1.2);
-  h+=mid*.08*sin(r*14.-T*3.);
-  h+=hi*.025*sin(p.x*38.+T*2.)*sin(p.y*41.-T*1.7);
+  float r=length(p);float h;
+  if(SG.x>.5){
+    h=surf(p)*(1.+bass*.03);
+  }else{
+    vec2 q=p*WA.x+Z;float tf=T*WB.z;
+    vec2 w=vec2(fbm(q*1.2+tf*.04),fbm(q*1.2+vec2(5.2,1.3)-tf*.035));
+    float h0=fbm(q*1.4+w*(WA.y+bass*1.2));
+    h=mix(h0,1.-abs(h0*2.-1.),WA.z)*.9;
+    h-=WB.x*dot(p,p)*.12;
+    h+=bass*.35*exp(-r*r*1.2);
+    h+=mid*.08*sin(r*14.-T*3.);
+    h+=hi*.025*sin(p.x*38.+T*2.)*sin(p.y*41.-T*1.7);
+  }
   for(int i=0;i<64;i++){if(i>=MN)break;vec4 m=M[i];vec2 d=p-m.xy;h+=m.w*(1.+bass*.4)*exp(-dot(d,d)/(m.z*m.z));}
   return h;
 }
@@ -176,11 +210,18 @@ void main(){
   float band=floor(lv)/N;
   float bass=B[0]+B[1]*.5;
   vec3 col;
-  if(P==2){
+  if(INS<.5){
+    col=P==2?vec3(.86,.83,.76):P==3?vec3(0.):vec3(.012,.014,.026);
+  }else if(P==2){
     vec3 paper=vec3(.95,.92,.85)-vec3(0.,.04,.09)*clamp(band,0.,1.5);
     vec3 ink=vec3(.58,.33,.17);
     col=mix(paper,ink,minor*.55);
     col=mix(col,ink*.7,major*.95);
+  }else if(P==3){
+    col=vec3(clamp(band,0.,1.)*.07);
+    col=mix(col,vec3(.4),minor*.85);
+    col=mix(col,vec3(.86),major);
+    col+=vec3(exp(-dM*.4)*.05*(1.+bass));
   }else{
     float k=band*.85+T*.015;
     vec3 lc=pal(k+bass*.15);
@@ -197,7 +238,7 @@ void main(){
     float d=length(p-hh.xy);float r=.012+hh.z*.11;float fade=1.-hh.z;
     float rg=(1.-smoothstep(.5,2.,abs(d-r)/px))*fade;
     float dt=(1.-smoothstep(.006,.02,d))*fade*fade;
-    vec3 hc=P==2?vec3(.75,.2,.05):min(pal(hh.w*.11+T*.015)+.35,1.);
+    vec3 hc=P==2?vec3(.75,.2,.05):P==3?vec3(.95):min(pal(hh.w*.11+T*.015)+.35,1.);
     col=mix(col,hc,clamp(rg+dt,0.,1.));
   }
   vec2 dc=p-C.xy;float dl=length(dc);
@@ -205,13 +246,13 @@ void main(){
   float arm=.028;
   float hb=(1.-smoothstep(.6,1.6,abs(dc.y)/px))*step(abs(dc.x),arm);
   float vb=(1.-smoothstep(.6,1.6,abs(dc.x)/px))*step(abs(dc.y),arm)*step(0.,K);
-  vec3 rc=K>0.?(P==2?vec3(.12,.48,.31):vec3(.37,.94,.7)):(P==2?vec3(.7,.1,.2):vec3(1.,.36,.54));
+  vec3 rc=P==3?(K>0.?vec3(.95):vec3(.55)):K>0.?(P==2?vec3(.12,.48,.31):vec3(.37,.94,.7)):(P==2?vec3(.7,.1,.2):vec3(1.,.36,.54));
   col=mix(col,rc,max(ring*.85,max(hb,vb))*C.z);
   vec2 q=gl_FragCoord.xy/R-.5;col*=1.-dot(q,q)*.6;
   o=vec4(col,1.);
 }`;
 
-let U={},pr=null;
+let U={},pr=null,stex=null;
 if(gl){
   const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);
     if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){$('err').textContent='Shader error: '+gl.getShaderInfoLog(x);}return x;};
@@ -223,7 +264,11 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH','WA','WB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  stex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stex);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
+  gl.uniform1i(U.S,0);
 }
 
 /* ---------- state ---------- */
@@ -248,21 +293,131 @@ function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
   const a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1);
   const ab=a+(b-a)*ux,cd=c+(d-c)*ux;return ab+(cd-ab)*uy;}
 function fbm(x,y){let s=0,a=.5,n=0;for(let i=0;i<4;i++){s+=a*noise(x,y);n+=a;x=x*2.03+1.7;y=y*2.03+9.2;a*=world.gain;}return s/n;}
+function surfAt(x,y){
+  const f=surfFit(),u=(x-f[0])/f[2],v=(y-f[1])/f[3];
+  if(u<0||v<0||u>1||v>1)return NaN;
+  const s=surface,gx=u*(s.gw-1),gy=v*(s.gh-1),i=Math.floor(gx),j=Math.floor(gy),fx=gx-i,fy=gy-j;
+  const i1=Math.min(i+1,s.gw-1),j1=Math.min(j+1,s.gh-1),g=s.grid;
+  const a=g[j*s.gw+i],b=g[j*s.gw+i1],c=g[j1*s.gw+i],d=g[j1*s.gw+i1];
+  if(Math.min(a,b,c,d)<-1e29)return NaN;
+  const ab=a+(b-a)*fx,cd=c+(d-c)*fx;return(ab+(cd-ab)*fy-s.zbase)/s.relief;
+}
 function heightAt(x,y){
   const bass=B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
-  const qx=x*world.freq+Z[0],qy=y*world.freq+Z[1],tf=T*world.flow;
-  const wx=fbm(qx*1.2+tf*.04,qy*1.2+tf*.04),wy=fbm(qx*1.2+5.2-tf*.035,qy*1.2+1.3-tf*.035);
-  const k=world.warp+bass*1.2;
-  const h0=fbm(qx*1.4+wx*k,qy*1.4+wy*k);
-  let h=(h0+((1-Math.abs(h0*2-1))-h0)*world.ridge)*.9;
-  h-=world.island*(x*x+y*y)*.12;
-  const r=Math.hypot(x,y);
-  h+=bass*.35*Math.exp(-r*r*1.2);
-  h+=mid*.08*Math.sin(r*14-T*3);
-  h+=hi*.025*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
+  const r=Math.hypot(x,y);let h;
+  if(surface){
+    h=surfAt(x,y);if(Number.isNaN(h))return NaN;
+    h*=1+bass*.03;
+  }else{
+    const qx=x*world.freq+Z[0],qy=y*world.freq+Z[1],tf=T*world.flow;
+    const wx=fbm(qx*1.2+tf*.04,qy*1.2+tf*.04),wy=fbm(qx*1.2+5.2-tf*.035,qy*1.2+1.3-tf*.035);
+    const k=world.warp+bass*1.2;
+    const h0=fbm(qx*1.4+wx*k,qy*1.4+wy*k);
+    h=(h0+((1-Math.abs(h0*2-1))-h0)*world.ridge)*.9;
+    h-=world.island*(x*x+y*y)*.12;
+    h+=bass*.35*Math.exp(-r*r*1.2);
+    h+=mid*.08*Math.sin(r*14-T*3);
+    h+=hi*.025*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
+  }
   for(const m of mounds){const dx=x-m.x,dy=y-m.y;h+=m.a*(1+bass*.4)*Math.exp(-(dx*dx+dy*dy)/(m.r*m.r));}
   return h;
 }
+
+/* ---------- LandXML surfaces ---------- */
+let surface=null,surfList=[],surfUnit='',ivIdx=0;
+const INTERVALS=[.1,.2,.25,.5,1,2,2.5,5,10,20,25,50,100,200];
+function surfFit(){
+  const s=surface,mm=Math.min(W,H),ax=W/mm,ay=H/mm,u=2*scale/mm;
+  const wide=innerWidth>700,L=-ax+(wide?250:16)*u,Rt=ax-16*u,Tp=ay-(wide?56:170)*u,Bt=-ay+(wide?84:150)*u;
+  const ew=s.x1-s.x0,eh=s.y1-s.y0,k=Math.min((Rt-L)/ew,(Tp-Bt)/eh);
+  return[(L+Rt)/2-ew*k/2,(Tp+Bt)/2-eh*k/2,ew*k,eh*k];
+}
+function parseLandXML(text){
+  const head=text.slice(0,Math.max(0,text.indexOf('<Surfaces'))||20000);
+  const lu=(/linearUnit="([^"]+)"/.exec(head)||[])[1]||'';
+  const unit=/foot|feet/i.test(lu)?'ft':lu?'m':'';
+  const out=[];
+  const reS=/<Surface\b([^>]*)>([\s\S]*?)<\/Surface>/g;let ms;
+  while((ms=reS.exec(text))){
+    const name=(/name="([^"]*)"/.exec(ms[1])||[])[1]||'Surface '+(out.length+1);
+    const def=/<Definition\b[\s\S]*?<\/Definition>/.exec(ms[2]);if(!def)continue;
+    const ids=new Map(),xyz=[];const reP=/<P\b([^>]*)>([^<]+)<\/P>/g;let mp;
+    while((mp=reP.exec(def[0]))){
+      const id=(/id="([^"]+)"/.exec(mp[1])||[])[1];const v=mp[2].trim().split(/[\s,]+/).map(Number);
+      if(id===undefined||v.length<3||v.some(Number.isNaN))continue;
+      ids.set(id,xyz.length/3);xyz.push(v[1],v[0],v[2]);
+    }
+    const faces=[];const reF=/<F\b([^>]*)>([^<]+)<\/F>/g;let mf;
+    while((mf=reF.exec(def[0]))){
+      if(/\bi="1"/.test(mf[1]))continue;
+      const t=mf[2].trim().split(/\s+/);if(t.length<3)continue;
+      const a=ids.get(t[0]),b=ids.get(t[1]),c=ids.get(t[2]);
+      if(a===undefined||b===undefined||c===undefined)continue;
+      faces.push(a,b,c);
+      if(t.length>3){const d=ids.get(t[3]);if(d!==undefined)faces.push(a,c,d);}
+    }
+    if(faces.length)out.push({name,pts:new Float64Array(xyz),faces:new Uint32Array(faces)});
+  }
+  return{unit,surfaces:out};
+}
+function rasterize(sd){
+  const P=sd.pts,F=sd.faces;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,zmin=Infinity,zmax=-Infinity;
+  for(let i=0;i<F.length;i++){const k=F[i]*3,x=P[k],y=P[k+1],z=P[k+2];
+    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<zmin)zmin=z;if(z>zmax)zmax=z;}
+  const ew=x1-x0||1,eh=y1-y0||1,G=720;
+  const gw=Math.max(8,Math.round(ew>=eh?G:G*ew/eh)),gh=Math.max(8,Math.round(eh>ew?G:G*eh/ew));
+  const grid=new Float32Array(gw*gh).fill(-1e30);
+  const sx=(gw-1)/ew,sy=(gh-1)/eh;
+  for(let t=0;t<F.length;t+=3){
+    const a=F[t]*3,b=F[t+1]*3,c=F[t+2]*3;
+    const ax=(P[a]-x0)*sx,ay=(P[a+1]-y0)*sy,az=P[a+2],bx=(P[b]-x0)*sx,by=(P[b+1]-y0)*sy,bz=P[b+2],cx=(P[c]-x0)*sx,cy=(P[c+1]-y0)*sy,cz=P[c+2];
+    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-12)continue;
+    const i0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),i1=Math.min(gw-1,Math.ceil(Math.max(ax,bx,cx)));
+    const j0=Math.max(0,Math.floor(Math.min(ay,by,cy))),j1=Math.min(gh-1,Math.ceil(Math.max(ay,by,cy)));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const w1=((by-cy)*(i-cx)+(cx-bx)*(j-cy))/den,w2=((cy-ay)*(i-cx)+(ax-cx)*(j-cy))/den,w3=1-w1-w2;
+      if(w1<-1e-4||w2<-1e-4||w3<-1e-4)continue;
+      grid[j*gw+i]=w1*az+w2*bz+w3*cz;
+    }
+  }
+  return{name:sd.name,grid,gw,gh,x0,y0,x1,y1,zmin,zmax,nPts:P.length/3,nTri:F.length/3,zbase:zmin,relief:zmax-zmin||1};
+}
+const fmtNum=v=>(+v.toFixed(2)).toLocaleString();
+function applyInterval(){
+  const s=surface,iv=INTERVALS[ivIdx],big=iv*5;
+  s.zbase=Math.floor(s.zmin/big)*big-iv*.002;s.relief=Math.max(iv,s.zmax-s.zbase);N=s.relief/iv;
+  $('nVal').textContent=fmtNum(iv)+(surfUnit?' '+surfUnit:'');
+}
+function useSurface(k){
+  surface=rasterize(surfList[k]);
+  const rel=surface.zmax-surface.zmin;
+  let best=0;INTERVALS.forEach((v,i)=>{if(Math.abs(Math.log(rel/v/25))<Math.abs(Math.log(rel/INTERVALS[best]/25)))best=i;});
+  ivIdx=best;mounds.length=0;
+  if(gl){gl.bindTexture(gl.TEXTURE_2D,stex);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,surface.gw,surface.gh,0,gl.RED,gl.FLOAT,surface.grid);}
+  const r=$('nRange');r.min=0;r.max=INTERVALS.length-1;r.step=1;r.value=ivIdx;$('nLbl').textContent='Interval';
+  applyInterval();
+  $('surfInfo').textContent=surface.name+' · '+surface.nPts.toLocaleString()+' pts · '+surface.nTri.toLocaleString()+' triangles · '+fmtNum(rel)+(surfUnit?' '+surfUnit:'')+' of relief';
+  $('bSeedTerrain').hidden=false;
+}
+function clearSurface(){
+  surface=null;surfList=[];$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
+  const r=$('nRange');r.min=10;r.max=60;r.step=1;r.value=26;N=26;$('nLbl').textContent='Contours';$('nVal').textContent='26';
+}
+async function loadSurfaceText(text,label){
+  $('surfInfo').textContent='Reading '+label+'…';
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const res=parseLandXML(text);
+    if(!res.surfaces.length){$('surfInfo').textContent='No TIN surfaces (points and faces) found in '+label+'.';return;}
+    surfList=res.surfaces;surfUnit=res.unit;
+    const sel=$('surfPick');sel.innerHTML='';
+    surfList.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sel.appendChild(o);});
+    sel.hidden=surfList.length<2;sel.value='0';
+    useSurface(0);
+  }catch(e){$('surfInfo').textContent='Couldn’t read '+label+' as LandXML.';}
+}
+async function loadSurfaceFile(f){if(f)loadSurfaceText(await f.text(),f.name);}
 
 /* ---------- seeds ---------- */
 const NOTES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
@@ -395,13 +550,15 @@ function makeTerrainSynth(){
     const mm=Math.min(W,H),ax=W/mm,ay=H/mm;
     const x=-ax+(sw+.5)/STEPS*2*ax;
     const notes=[];let minorX=0;
+    const fit=surface?surfFit():[0,-ay*.9,0,1.8*ay];
     for(let l=0;l<LANES;l++){
-      const y=-ay*.9+(l+.5)/LANES*1.8*ay;
+      const fr=(l+.5)/LANES,y=fit[1]+fr*fit[3];
       const h=heightAt(x,y);
+      if(Number.isNaN(h)){prevMin[l]=prevMaj[l]=null;continue;}
       const lMin=Math.floor(h*N),lMaj=Math.floor(h*N/5);
-      if(sw>0){
-        minorX+=Math.abs(lMin-prevMin[l]);
-        if(lMaj!==prevMaj[l])notes.push({x,y,lv:Math.max(lMaj,prevMaj[l]),yN:(y/ay+1)/2});
+      if(sw>0&&prevMaj[l]!==null){
+        minorX+=Math.min(6,Math.abs(lMin-prevMin[l]));
+        if(lMaj!==prevMaj[l])notes.push({x,y,lv:Math.max(lMaj,prevMaj[l]),yN:fr});
       }
       prevMin[l]=lMin;prevMaj[l]=lMaj;
     }
@@ -461,15 +618,19 @@ $('bChords').addEventListener('click',()=>{chords=!chords;$('bChords').setAttrib
 $('file').addEventListener('change',e=>{playFile(e.target.files[0]);e.target.value='';});
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging');});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
-addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');playFile(e.dataTransfer.files[0]);});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(!f)return;if(/\.(xml|landxml)$/i.test(f.name)){if(!started){begin();setMode(null,'Silent');}loadSurfaceFile(f);}else playFile(f);});
+$('lxFile').addEventListener('change',e=>{loadSurfaceFile(e.target.files[0]);e.target.value='';});
+$('bDemo').addEventListener('click',async()=>{$('surfInfo').textContent='Loading demo site…';try{const r=await fetch('demo/demo-site.xml');if(!r.ok)throw 0;loadSurfaceText(await r.text(),'demo site');}catch(_){$('surfInfo').textContent='Couldn’t load the demo site here.';}});
+$('surfPick').addEventListener('change',e=>useSurface(+e.target.value));
+$('bSeedTerrain').addEventListener('click',clearSurface);
 function setCut(v){cutMode=v;$('bCut').setAttribute('aria-pressed',String(v));$('bRaise').setAttribute('aria-pressed',String(!v));}
 $('bRaise').addEventListener('click',()=>setCut(false));
 $('bCut').addEventListener('click',()=>setCut(true));
 $('bClear').addEventListener('click',()=>{mounds.length=0;});
 $('bSeed').addEventListener('click',newSeed);
 $('brush').addEventListener('input',e=>{brush=+e.target.value/100;});
-$('nRange').addEventListener('input',e=>{N=+e.target.value;});
-$('pal').addEventListener('change',e=>{P=+e.target.value;document.body.classList.toggle('survey',P===2);});
+$('nRange').addEventListener('input',e=>{if(surface){ivIdx=+e.target.value;applyInterval();}else{N=+e.target.value;$('nVal').textContent=N;}});
+$('pal').addEventListener('change',e=>{P=+e.target.value;document.body.classList.toggle('survey',P===2);document.body.classList.toggle('mono',P===3);});
 $('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').setAttribute('aria-pressed',String(muted));
   if(master)master.gain.setTargetAtTime(muted?0:.85,ac.currentTime,.03);});
 addEventListener('keydown',e=>{
@@ -514,7 +675,8 @@ function frame(now){
     gl.uniform4fv(U.M,Mbuf);gl.uniform1i(U.MN,mounds.length);
     gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
     gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
-    gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
+    gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
+    gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   requestAnimationFrame(frame);
