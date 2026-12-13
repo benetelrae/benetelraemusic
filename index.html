@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 05</span></header>
+<header>benetelrae<span>contours · study 06</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -55,9 +55,14 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </div>
 
 <style>
-#tools{position:fixed;left:14px;top:56px;width:212px;max-height:calc(100dvh - 148px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tools{position:fixed;left:14px;top:56px;width:264px;max-height:calc(100dvh - 148px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #tools[hidden]{display:none}
 #tools .ttl{font-weight:700;font-size:14px}
+#tools .hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-4px -4px 0 0}
+#bMin{min-height:44px;min-width:44px;padding:0;justify-content:center;border-color:transparent;font-size:20px;line-height:1}
+#tools.min{width:auto}
+#tools.min>:not(.hdr){display:none!important}
+#bBpmReset{min-height:44px;padding:0 10px}
 .seg,.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg button,.two button{justify-content:center;padding:0 8px}
 #bRaise[aria-pressed=true]{background:var(--up);border-color:var(--up);color:var(--upi)}
@@ -79,12 +84,12 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 @media(max-width:700px){
   #surfInfo,#tools .sub{display:none}
   #tools{max-height:none;top:50px;left:10px;right:10px;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
-  #tools .ttl,.legend,.seed{display:none}
+  #tools .ttl.sub,.legend,.seed{display:none}
   #tools .rng input{width:80px;flex:none}
 }
 </style>
-<aside id="tools" hidden aria-label="Grading tools">
-  <div class="ttl">Grade</div>
+<aside id="tools" hidden aria-label="Controls">
+  <div class="hdr"><span class="ttl">Controls</span><button id="bMin" aria-expanded="true" aria-controls="tools" title="Minimize panel">–</button></div>
   <div class="seg">
     <button id="bRaise" aria-pressed="true" title="Raise (R)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 11H1z" fill="currentColor"/></svg>Raise</button>
     <button id="bCut" aria-pressed="false" title="Cut (X)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11 1 1h10z" fill="currentColor"/></svg>Cut</button>
@@ -96,6 +101,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   </div>
   <div class="seedrow"><label for="seedIn">Seed</label><input id="seedIn" type="number" inputmode="numeric" min="1" max="999999" aria-label="Seed number"><button id="bCopy" title="Copy a link to this seed (and demo surface)">Copy link</button></div>
   <div class="seed" id="seedInfo"></div>
+  <div class="seedrow"><label for="bpmIn">BPM</label><input id="bpmIn" type="range" min="60" max="180" step="1" aria-label="Tempo in BPM"><span id="bpmVal" class="val"></span></div>
+  <button id="bBpmReset" hidden>Back to the seed's tempo</button>
   <div class="ttl sub">Surface</div>
   <div class="two">
     <label class="btn" for="lxFile" title="Load a LandXML TIN surface">LandXML</label>
@@ -116,7 +123,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Thin contours are hats, so steep ground gets busy.</li>
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
-    <li>Found a good one? Copy link saves the seed and demo surface.</li>
+    <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
   </ul>
 </aside>
 
@@ -339,9 +346,12 @@ function heightAt(x,y){
 /* ---------- LandXML surfaces ---------- */
 let surface=null,surfList=[],surfUnit='',ivIdx=0;
 const INTERVALS=[.1,.2,.25,.5,1,2,2.5,5,10,20,25,50,100,200];
+const ui={right:250,bottom:56,barTop:innerHeight-84};
+function measureUI(){const t=$('tools').getBoundingClientRect(),b=$('bar').getBoundingClientRect();ui.right=t.right||250;ui.bottom=t.bottom||56;ui.barTop=b.height?b.top:innerHeight-84;}
 function surfFit(){
   const s=surface,mm=Math.min(W,H),ax=W/mm,ay=H/mm,u=2*scale/mm;
-  const wide=innerWidth>700,L=-ax+(wide?250:16)*u,Rt=ax-16*u,Tp=ay-(wide?56:170)*u,Bt=-ay+(wide?84:150)*u;
+  const side=innerWidth>700&&!$('tools').classList.contains('min')&&!$('tools').hidden;
+  const L=-ax+(side?ui.right+12:16)*u,Rt=ax-16*u,Tp=ay-(side?56:ui.bottom+12)*u,Bt=-ay+(innerHeight-ui.barTop+12)*u;
   const ew=s.x1-s.x0,eh=s.y1-s.y0,k=Math.min((Rt-L)/ew,(Tp-Bt)/eh);
   return[(L+Rt)/2-ew*k/2,(Tp+Bt)/2-eh*k/2,ew*k,eh*k];
 }
@@ -403,10 +413,10 @@ function applyInterval(){
   $('nVal').textContent=fmtNum(iv)+(surfUnit?' '+surfUnit:'');
 }
 const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
-let curDemo=null,curIdx=0;
-function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'');}
+let curDemo=null,curIdx=0,bpmOv=null;
+function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
-function parseHash(){const m=/^#seed-(\d{1,6})(?:-([a-z]+)(\d?))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0}:null;}
+function parseHash(){const m=/^#seed-(\d{1,6})(?:-(?!bpm)([a-z]+)(\d?))?(?:-bpm(\d{2,3}))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0,bpm:m[4]?Math.min(180,Math.max(60,+m[4])):null}:null;}
 async function loadDemo(key,idx=0){
   const opt=[...$('demoPick').options].find(o=>o.value===key),lbl=opt?opt.textContent:key;
   $('surfInfo').textContent='Loading '+lbl+'…';
@@ -424,10 +434,10 @@ function useSurface(k){
   applyInterval();
   $('surfInfo').textContent=surface.name+' · '+surface.nPts.toLocaleString()+' pts · '+surface.nTri.toLocaleString()+' triangles · '+fmtNum(rel)+(surfUnit?' '+surfUnit:'')+' of relief';
   $('bSeedTerrain').hidden=false;
-  writeHash();
+  writeHash();if(started)measureUI();
 }
 function clearSurface(){
-  surface=null;surfList=[];curDemo=null;curIdx=0;writeHash();$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
+  surface=null;surfList=[];curDemo=null;curIdx=0;writeHash();if(started)setTimeout(measureUI,0);$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
   const r=$('nRange');r.min=10;r.max=60;r.step=1;r.value=26;N=26;$('nLbl').textContent='Contours';$('nVal').textContent='26';
 }
 async function loadSurfaceText(text,label,idx=0,demoKey=null){
@@ -475,16 +485,28 @@ function makeWorld(n){
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
   world=makeWorld(n);
-  $('seedIn').value=n;
-  $('seedInfo').textContent=NOTES[world.root]+' '+world.modeName+' · '+world.bpm+' BPM · '+world.drum.name;
+  $('seedIn').value=n;bpmOv=null;
+  showTempo();
   if(write)writeHash();
+}
+const curBpm=()=>bpmOv||world.bpm;
+function showTempo(){
+  $('seedInfo').textContent=NOTES[world.root]+' '+world.modeName+' · '+curBpm()+' BPM · '+world.drum.name;
+  $('bpmIn').value=curBpm();$('bpmVal').textContent=curBpm();$('bBpmReset').hidden=!bpmOv;
+}
+let bpmTimer=0,restartOnPlay=false;
+function setBpm(v,write=true){
+  bpmOv=v&&v!==world.bpm?v:null;showTempo();if(write)writeHash();
+  clearTimeout(bpmTimer);bpmTimer=setTimeout(()=>{if(mode==='synth'){if(paused)restartOnPlay=true;else startSynth();}},180);
 }
 const reseed=n=>{setSeed(n,true);if(mode==='synth')startSynth();};
 const startHash=parseHash();
 setSeed(startHash?startHash.seed:1+Math.floor(Math.random()*9999),false);
+if(startHash&&startHash.bpm)setBpm(startHash.bpm,false);
 addEventListener('hashchange',()=>{
   const h=parseHash();if(!h)return;
   if(h.seed!==seed)reseed(h.seed);
+  if((h.bpm||null)!==bpmOv)setBpm(h.bpm,false);
   if(h.demo&&DEMOS[h.demo]){if(h.demo!==curDemo||h.idx!==curIdx)loadDemo(h.demo,h.idx);}
   else if(curDemo)clearSurface();
 });
@@ -536,7 +558,7 @@ function stopAll(){
 }
 
 function makeTerrainSynth(){
-  const wd=world,BPM=wd.bpm,spb=60/BPM,s16=spb/4,STEPS=32,LANES=12;
+  const wd=world,BPM=curBpm(),spb=60/BPM,s16=spb/4,STEPS=32,LANES=12;
   const mtof=m=>440*2**((m-69)/12);
   const SC=wd.scale,L=SC.length;
   const semiOf=d=>{const i=((d%L)+L)%L;return SC[i]+12*Math.floor(d/L);};
@@ -610,7 +632,8 @@ function makeTerrainSynth(){
   };
 }
 
-function begin(){started=true;$('start').style.display='none';$('bar').hidden=false;$('tools').hidden=false;}
+function begin(){started=true;$('start').style.display='none';$('bar').hidden=false;$('tools').hidden=false;measureUI();}
+function setMin(v){$('tools').classList.toggle('min',v);$('bMin').textContent=v?'+':'–';$('bMin').setAttribute('aria-expanded',String(!v));$('bMin').title=v?'Show panel':'Minimize panel';try{localStorage.setItem('contoursMin',v?'1':'');}catch(_){}measureUI();}
 let paused=false,modeLabel='Silent';
 function syncPlay(){
   const playing=!!mode&&!paused;
@@ -625,6 +648,7 @@ function setMode(m,label){
 }
 function togglePlay(){
   if(!mode){startSynth();return;}
+  if(paused&&restartOnPlay&&mode==='synth'){restartOnPlay=false;ac.resume();startSynth();return;}
   paused=!paused;
   if(paused)ac.suspend();else ac.resume();
   syncPlay();
@@ -652,6 +676,11 @@ addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(!f)return;if(/\.(xml|landxml)$/i.test(f.name)){if(!started){begin();setMode(null,'Silent');}loadSurfaceFile(f);}else playFile(f);});
 $('lxFile').addEventListener('change',e=>{loadSurfaceFile(e.target.files[0]);e.target.value='';});
+$('bMin').addEventListener('click',()=>setMin(!$('tools').classList.contains('min')));
+try{if(localStorage.getItem('contoursMin'))setMin(true);}catch(_){}
+addEventListener('resize',()=>{if(started)measureUI();});
+$('bpmIn').addEventListener('input',e=>setBpm(+e.target.value));
+$('bBpmReset').addEventListener('click',()=>setBpm(null));
 $('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&DEMOS[k])loadDemo(k);});
 $('seedIn').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=999999){if(v!==seed)reseed(v);}else e.target.value=seed;});
 $('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
