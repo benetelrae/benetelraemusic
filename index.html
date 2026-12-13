@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 04</span></header>
+<header>benetelrae<span>contours · study 05</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -64,6 +64,10 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #tools .rng{padding:0}
 #tools .rng input{flex:1;width:auto}
 .seed{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.seedrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
+.seedrow label{font-size:13px;color:var(--dim)}
+#seedIn{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 8px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-variant-numeric:tabular-nums}
+#bCopy{padding:0 10px}
 #tools .sub{padding-top:10px;border-top:1px solid var(--edge)}
 #tools .two .btn{justify-content:center;padding:0 8px}
 #tools select{width:100%}
@@ -90,16 +94,17 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <button id="bSeed" title="New terrain (S)">New seed</button>
     <button id="bClear" title="Clear grading (C)">Clear</button>
   </div>
-  <div class="seed">Terrain <b id="seedNum"></b><br><span id="seedInfo"></span></div>
+  <div class="seedrow"><label for="seedIn">Seed</label><input id="seedIn" type="number" inputmode="numeric" min="1" max="999999" aria-label="Seed number"><button id="bCopy" title="Copy a link to this seed (and demo surface)">Copy link</button></div>
+  <div class="seed" id="seedInfo"></div>
   <div class="ttl sub">Surface</div>
   <div class="two">
     <label class="btn" for="lxFile" title="Load a LandXML TIN surface">LandXML</label>
     <select id="demoPick" aria-label="Demo surfaces">
       <option value="">Demos</option>
-      <option value="demo-site.xml">Grading plan (pad, lot, pond)</option>
-      <option value="BE_Parcel3A_XGRND.xml">Parcel 3A existing ground</option>
-      <option value="BE_AlignSuper_Existing.xml">Ridge and valley EG</option>
-      <option value="BE_Intro_Surfaces.xml">Town EG + First Street</option>
+      <option value="grading">Grading plan (pad, lot, pond)</option>
+      <option value="parcel">Parcel 3A existing ground</option>
+      <option value="ridge">Ridge and valley EG</option>
+      <option value="town">Town EG + First Street</option>
     </select>
   </div>
   <select id="surfPick" aria-label="Surface" hidden></select>
@@ -111,6 +116,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Thin contours are hats, so steep ground gets busy.</li>
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
+    <li>Found a good one? Copy link saves the seed and demo surface.</li>
   </ul>
 </aside>
 
@@ -396,7 +402,19 @@ function applyInterval(){
   s.zbase=Math.floor(s.zmin/big)*big-iv*.002;s.relief=Math.max(iv,s.zmax-s.zbase);N=s.relief/iv;
   $('nVal').textContent=fmtNum(iv)+(surfUnit?' '+surfUnit:'');
 }
+const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
+let curDemo=null,curIdx=0;
+function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'');}
+function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
+function parseHash(){const m=/^#seed-(\d{1,6})(?:-([a-z]+)(\d?))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0}:null;}
+async function loadDemo(key,idx=0){
+  const opt=[...$('demoPick').options].find(o=>o.value===key),lbl=opt?opt.textContent:key;
+  $('surfInfo').textContent='Loading '+lbl+'…';
+  try{const r=await fetch('demo/'+DEMOS[key]);if(!r.ok)throw 0;await loadSurfaceText(await r.text(),lbl,idx,key);}
+  catch(_){$('surfInfo').textContent='Couldn’t load '+lbl+' here.';}
+}
 function useSurface(k){
+  curIdx=k;
   surface=rasterize(surfList[k]);
   const rel=surface.zmax-surface.zmin;
   let best=0;INTERVALS.forEach((v,i)=>{if(Math.abs(Math.log(rel/v/25))<Math.abs(Math.log(rel/INTERVALS[best]/25)))best=i;});
@@ -406,12 +424,13 @@ function useSurface(k){
   applyInterval();
   $('surfInfo').textContent=surface.name+' · '+surface.nPts.toLocaleString()+' pts · '+surface.nTri.toLocaleString()+' triangles · '+fmtNum(rel)+(surfUnit?' '+surfUnit:'')+' of relief';
   $('bSeedTerrain').hidden=false;
+  writeHash();
 }
 function clearSurface(){
-  surface=null;surfList=[];$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
+  surface=null;surfList=[];curDemo=null;curIdx=0;writeHash();$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
   const r=$('nRange');r.min=10;r.max=60;r.step=1;r.value=26;N=26;$('nLbl').textContent='Contours';$('nVal').textContent='26';
 }
-async function loadSurfaceText(text,label){
+async function loadSurfaceText(text,label,idx=0,demoKey=null){
   $('surfInfo').textContent='Reading '+label+'…';
   await new Promise(r=>setTimeout(r,30));
   try{
@@ -420,8 +439,9 @@ async function loadSurfaceText(text,label){
     surfList=res.surfaces;surfUnit=res.unit;
     const sel=$('surfPick');sel.innerHTML='';
     surfList.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;sel.appendChild(o);});
-    sel.hidden=surfList.length<2;sel.value='0';
-    useSurface(0);
+    const k=Math.min(idx,surfList.length-1);
+    curDemo=demoKey;sel.hidden=surfList.length<2;sel.value=String(k);
+    useSurface(k);
   }catch(e){$('surfInfo').textContent='Couldn’t read '+label+' as LandXML.';}
 }
 async function loadSurfaceFile(f){if(f)loadSurfaceText(await f.text(),f.name);}
@@ -455,14 +475,19 @@ function makeWorld(n){
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
   world=makeWorld(n);
-  $('seedNum').textContent='#'+n;
+  $('seedIn').value=n;
   $('seedInfo').textContent=NOTES[world.root]+' '+world.modeName+' · '+world.bpm+' BPM · '+world.drum.name;
-  if(write){try{location.hash='seed-'+n;}catch(_){}}
+  if(write)writeHash();
 }
 const reseed=n=>{setSeed(n,true);if(mode==='synth')startSynth();};
-function seedFromHash(){const m=/^#seed-(\d{1,6})$/.exec(location.hash||'');return m?+m[1]:null;}
-setSeed(seedFromHash()??(1+Math.floor(Math.random()*9999)),false);
-addEventListener('hashchange',()=>{const s=seedFromHash();if(s!==null&&s!==seed)reseed(s);});
+const startHash=parseHash();
+setSeed(startHash?startHash.seed:1+Math.floor(Math.random()*9999),false);
+addEventListener('hashchange',()=>{
+  const h=parseHash();if(!h)return;
+  if(h.seed!==seed)reseed(h.seed);
+  if(h.demo&&DEMOS[h.demo]){if(h.demo!==curDemo||h.idx!==curIdx)loadDemo(h.demo,h.idx);}
+  else if(curDemo)clearSurface();
+});
 const newSeed=()=>reseed(1+Math.floor(Math.random()*9999));
 
 /* ---------- grading ---------- */
@@ -627,7 +652,15 @@ addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(!f)return;if(/\.(xml|landxml)$/i.test(f.name)){if(!started){begin();setMode(null,'Silent');}loadSurfaceFile(f);}else playFile(f);});
 $('lxFile').addEventListener('change',e=>{loadSurfaceFile(e.target.files[0]);e.target.value='';});
-$('demoPick').addEventListener('change',async e=>{const f=e.target.value,lbl=e.target.selectedOptions[0].textContent;e.target.value='';if(!f)return;$('surfInfo').textContent='Loading '+lbl+'…';try{const r=await fetch('demo/'+f);if(!r.ok)throw 0;await loadSurfaceText(await r.text(),lbl);}catch(_){$('surfInfo').textContent='Couldn’t load '+lbl+' here.';}});
+$('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&DEMOS[k])loadDemo(k);});
+$('seedIn').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=999999){if(v!==seed)reseed(v);}else e.target.value=seed;});
+$('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
+$('bCopy').addEventListener('click',async()=>{
+  const url=location.href.split('#')[0]+'#'+hashStr(),b=$('bCopy');
+  try{await navigator.clipboard.writeText(url);b.textContent='Copied';}catch(_){b.textContent='Copy failed';}
+  setTimeout(()=>{b.textContent='Copy link';},1600);
+});
+if(startHash&&startHash.demo&&DEMOS[startHash.demo])loadDemo(startHash.demo,startHash.idx);
 $('surfPick').addEventListener('change',e=>useSurface(+e.target.value));
 $('bSeedTerrain').addEventListener('click',clearSurface);
 function setCut(v){cutMode=v;$('bCut').setAttribute('aria-pressed',String(v));$('bRaise').setAttribute('aria-pressed',String(!v));}
