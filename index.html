@@ -540,6 +540,7 @@ cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',end
 cv.addEventListener('pointerleave',()=>{hover.on=0;});
 
 /* ---------- audio ---------- */
+let audioEl=null,mediaSrc=null;
 let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false,chords=false;
 function ctx(){
   if(!ac){
@@ -554,6 +555,7 @@ function ctx(){
 function stopAll(){
   if(synth){synth.stop();synth=null;}
   if(bufSrc){try{bufSrc.stop();}catch(_){}bufSrc=null;}
+  if(audioEl){audioEl.pause();try{mediaSrc.disconnect();}catch(_){}URL.revokeObjectURL(audioEl.src);audioEl=null;mediaSrc=null;}
   mode=null;
 }
 
@@ -650,20 +652,37 @@ function togglePlay(){
   if(!mode){startSynth();return;}
   if(paused&&restartOnPlay&&mode==='synth'){restartOnPlay=false;ac.resume();startSynth();return;}
   paused=!paused;
-  if(paused)ac.suspend();else ac.resume();
+  if(paused){ac.suspend();if(audioEl)audioEl.pause();}else{ac.resume();if(audioEl)audioEl.play().catch(()=>{});}
   syncPlay();
 }
 function startSynth(){try{ctx();stopAll();synth=makeTerrainSynth();setMode('synth','Terrain · '+synth.bpm+' BPM');begin();}
   catch(e){$('err').textContent='Audio couldn’t start in this browser.';}}
 async function playFile(f){
   if(!f)return;
+  ctx();
+  $('status').textContent='Loading '+f.name+'…';
+  const url=URL.createObjectURL(f),el=new Audio();
+  el.loop=true;el.preload='auto';el.src=url;
   try{
-    ctx();
-    const buf=await ac.decodeAudioData(await f.arrayBuffer());
+    await new Promise((ok,bad)=>{el.oncanplay=ok;el.onerror=()=>bad(el.error);});
     stopAll();
-    bufSrc=ac.createBufferSource();bufSrc.buffer=buf;bufSrc.loop=true;bufSrc.connect(master);bufSrc.start();
+    audioEl=el;mediaSrc=ac.createMediaElementSource(el);mediaSrc.connect(master);
+    await el.play();
     setMode('file',f.name);begin();
-  }catch(e){$('err').textContent='That file couldn’t be decoded. Try an MP3 or WAV.';$('status').textContent='Couldn’t read that file';}
+  }catch(e){
+    if(audioEl===el){audioEl=null;try{mediaSrc.disconnect();}catch(_){}}
+    URL.revokeObjectURL(url);
+    try{
+      const buf=await ac.decodeAudioData(await f.arrayBuffer());
+      stopAll();
+      bufSrc=ac.createBufferSource();bufSrc.buffer=buf;bufSrc.loop=true;bufSrc.connect(master);bufSrc.start();
+      setMode('file',f.name);begin();
+    }catch(e2){
+      const why=(e2&&e2.message)||(e&&e.message)||'';
+      $('err').textContent='This browser can’t play that file'+(why?' ('+why+')':'')+'.';
+      $('status').textContent='Couldn’t play '+f.name;
+    }
+  }
 }
 
 $('goSynth').addEventListener('click',startSynth);
