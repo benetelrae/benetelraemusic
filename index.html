@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>benetelrae — contours</title>
+<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Glowing spectrum, acid and survey-paper contour styles; resembles a music visualizer crossed with a topo map and a step sequencer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f2efe6;--dim:#a9b3c2;--acc:#ff5c8a;--up:#5ef0b4;--upi:#04140d;--panel:rgba(6,8,16,.7);--edge:rgba(255,255,255,.2)}
+body.survey{--ink:#2a1a0e;--dim:#6b5440;--panel:rgba(246,241,229,.88);--edge:rgba(60,30,10,.28);--acc:#b4441a;--up:#1f7a4f;--upi:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05060c;color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow:hidden}
+button,select,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button[aria-pressed=true],.primary{background:var(--acc);color:#14040a;border-color:var(--acc);font-weight:600}
+label.rng{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--dim);padding:0 6px}
+input[type=range]{accent-color:var(--acc);width:110px;height:44px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;font-size:22px;letter-spacing:-.01em}
+header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
+</style>
+<canvas id="c"></canvas>
+<header>benetelrae<span>contours · study 02</span></header>
+
+<style>
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
+#start .card{max-width:560px}
+#start h1{font-size:clamp(38px,7vw,56px);line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}
+#start p{color:var(--dim);margin:0 0 22px;max-width:60ch}
+#start .row{display:flex;flex-wrap:wrap;gap:10px}
+#err{color:var(--acc)}
+</style>
+<div id="start">
+  <div class="card">
+    <h1>Grade the sound.</h1>
+    <p>A line sweeps across the map and plays every thick contour it crosses: higher ground, higher notes; steeper ground, busier hats. Raise and cut the terrain to rewrite the tune.</p>
+    <div class="row">
+      <button class="primary" id="goSynth">Play the terrain</button>
+      <label class="btn" for="file">Load a track</label>
+      <button id="goSilent">Just draw</button>
+    </div>
+    <p id="err"></p>
+  </div>
+</div>
+
+<style>
+#tools{position:fixed;left:14px;top:56px;width:212px;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tools[hidden]{display:none}
+#tools .ttl{font-weight:700;font-size:14px}
+.seg,.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.two button{justify-content:center;padding:0 8px}
+#bRaise[aria-pressed=true]{background:var(--up);border-color:var(--up);color:var(--upi)}
+#tools .rng{padding:0}
+#tools .rng input{flex:1;width:auto}
+.seed{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.legend{margin:0;padding:10px 0 0;border-top:1px solid var(--edge);list-style:none;font-size:13px;line-height:1.45;color:var(--dim);display:grid;gap:6px}
+.legend b{color:var(--ink);font-weight:600}
+@media(max-width:700px){
+  #tools{top:50px;left:10px;right:10px;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
+  #tools .ttl,.legend,.seed{display:none}
+  #tools .rng input{width:80px;flex:none}
+}
+</style>
+<aside id="tools" hidden aria-label="Grading tools">
+  <div class="ttl">Grade</div>
+  <div class="seg">
+    <button id="bRaise" aria-pressed="true" title="Raise (R)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 11H1z" fill="currentColor"/></svg>Raise</button>
+    <button id="bCut" aria-pressed="false" title="Cut (X)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11 1 1h10z" fill="currentColor"/></svg>Cut</button>
+  </div>
+  <label class="rng">Brush <input id="brush" type="range" min="8" max="45" value="20"></label>
+  <div class="two">
+    <button id="bSeed" title="New terrain (S)">New seed</button>
+    <button id="bClear" title="Clear grading (C)">Clear</button>
+  </div>
+  <div class="seed">Terrain <span id="seedNum"></span></div>
+  <ul class="legend">
+    <li><b>The sweeping line plays the map.</b></li>
+    <li>Thick contours it crosses are notes. Higher ground, higher pitch.</li>
+    <li>Thin contours are hats, so steep ground gets busy.</li>
+  </ul>
+</aside>
+
+<style>
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;padding:8px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);width:max-content;max-width:calc(100% - 20px)}
+#bar[hidden]{display:none}
+#bar .sep{width:1px;height:28px;background:var(--edge)}
+#bPlay{min-width:112px;justify-content:center;background:var(--ink);color:#05060c;border-color:var(--ink);font-weight:600}
+body.survey #bPlay{color:#f6f1e5}
+.src{display:inline-flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.src button,.src .btn{border:0;border-radius:0}
+#bTrack.on{background:var(--acc);color:#14040a;font-weight:600}
+select{appearance:none;background:transparent}
+select option{color:#111}
+#status{font-size:13px;color:var(--dim);padding:0 6px;max-width:22ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dropHint{position:fixed;inset:0;display:none;place-items:center;font-size:28px;font-weight:700;background:rgba(5,6,12,.6);pointer-events:none}
+body.dragging #dropHint{display:grid}
+</style>
+<nav id="bar" hidden aria-label="Sound and style">
+  <button id="bPlay" class="play" aria-label="Play" title="Play / pause (Space)"><svg id="icoPlay" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg><svg id="icoPause" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="display:none"><path d="M2.5 1.5h3.2v11H2.5zM8.3 1.5h3.2v11H8.3z" fill="currentColor"/></svg><span id="playLbl">Play</span></button>
+  <span class="src" role="group" aria-label="Source">
+    <button id="bSynth" aria-pressed="false" title="The map plays itself">Terrain</button>
+    <label class="btn" for="file" id="bTrack" title="Load an audio file (MP3, WAV, etc.)">Track</label>
+  </span>
+  <span id="status">Silent</span>
+  <span class="sep"></span>
+  <label class="rng">Contours <input id="nRange" type="range" min="10" max="60" value="26"></label>
+  <select id="pal" aria-label="Style">
+    <option value="0">Spectrum</option>
+    <option value="1">Acid</option>
+    <option value="2">Survey</option>
+  </select>
+  <button id="bMute" aria-pressed="false">Mute</button>
+</nav>
+<input type="file" id="file" class="vh" accept="audio/*">
+<div id="dropHint">Drop to play</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c');
+const gl=cv.getContext('webgl2',{antialias:false});
+if(!gl){$('err').textContent='This browser has no WebGL2, so the terrain can’t draw here.';}
+
+const VS=`#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const FS=`#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 R;uniform float T;uniform float B[8];uniform vec4 M[64];uniform int MN;uniform float N;uniform int P;
+uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
+float hash(vec2 i){uvec2 q=uvec2(ivec2(i))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;return float(n)*(1./4294967295.);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float height(vec2 p){
+  float bass=B[0]+B[1]*.6;float mid=(B[2]+B[3]+B[4])/3.;float hi=(B[5]+B[6]+B[7])/3.;
+  vec2 q=p+Z;
+  vec2 w=vec2(fbm(q*1.2+T*.04),fbm(q*1.2+vec2(5.2,1.3)-T*.035));
+  float h=fbm(q*1.4+w*(.6+bass*1.2))*.9;
+  float r=length(p);
+  h+=bass*.35*exp(-r*r*1.2);
+  h+=mid*.08*sin(r*14.-T*3.);
+  h+=hi*.025*sin(p.x*38.+T*2.)*sin(p.y*41.-T*1.7);
+  for(int i=0;i<64;i++){if(i>=MN)break;vec4 m=M[i];vec2 d=p-m.xy;h+=m.w*(1.+bass*.4)*exp(-dot(d,d)/(m.z*m.z));}
+  return h;
+}
+vec3 pal(float t){
+  vec3 c=P==1?vec3(2.,1.,0.):vec3(1.);
+  vec3 d=P==1?vec3(.5,.2,.25):vec3(0.,.33,.67);
+  return .5+.5*cos(6.28318*(c*t+d));
+}
+void main(){
+  float m=min(R.x,R.y);float px=2./m;
+  vec2 p=(gl_FragCoord.xy-.5*R)/m*2.;
+  float h=height(p);
+  float lv=h*N;
+  float fw=max(fwidth(lv),1e-4);
+  float dm=abs(fract(lv-.5)-.5)/fw;
+  float minor=(1.-smoothstep(.4,1.4,dm))*(1.-smoothstep(.35,.7,fw));
+  float li=lv/5.;float fwi=max(fwidth(li),1e-4);
+  float dM=abs(fract(li-.5)-.5)/fwi;
+  float major=1.-smoothstep(.9,2.2,dM);
+  float band=floor(lv)/N;
+  float bass=B[0]+B[1]*.5;
+  vec3 col;
+  if(P==2){
+    vec3 paper=vec3(.95,.92,.85)-vec3(0.,.04,.09)*clamp(band,0.,1.5);
+    vec3 ink=vec3(.58,.33,.17);
+    col=mix(paper,ink,minor*.55);
+    col=mix(col,ink*.7,major*.95);
+  }else{
+    float k=band*.85+T*.015;
+    vec3 lc=pal(k+bass*.15);
+    col=pal(k)*.07+lc*(minor*.6+major*1.1)*(.85+bass*.8);
+    col+=lc*exp(-dM*.35)*.12*(1.+bass);
+  }
+  vec3 fg=P==2?vec3(.3,.13,.04):vec3(1.);
+  if(PH.y>0.){
+    float dx=abs(p.x-PH.x)/px;
+    col=mix(col,fg,(1.-smoothstep(.6,2.,dx))*.9+exp(-dx*.06)*.12);
+  }
+  for(int i=0;i<16;i++){
+    vec4 hh=HH[i];if(hh.z<0.||hh.z>=1.)continue;
+    float d=length(p-hh.xy);float r=.012+hh.z*.11;float fade=1.-hh.z;
+    float rg=(1.-smoothstep(.5,2.,abs(d-r)/px))*fade;
+    float dt=(1.-smoothstep(.006,.02,d))*fade*fade;
+    vec3 hc=P==2?vec3(.75,.2,.05):min(pal(hh.w*.11+T*.015)+.35,1.);
+    col=mix(col,hc,clamp(rg+dt,0.,1.));
+  }
+  vec2 dc=p-C.xy;float dl=length(dc);
+  float ring=(1.-smoothstep(.5,1.6,abs(dl-C.w)/px));
+  float arm=.028;
+  float hb=(1.-smoothstep(.6,1.6,abs(dc.y)/px))*step(abs(dc.x),arm);
+  float vb=(1.-smoothstep(.6,1.6,abs(dc.x)/px))*step(abs(dc.y),arm)*step(0.,K);
+  vec3 rc=K>0.?(P==2?vec3(.12,.48,.31):vec3(.37,.94,.7)):(P==2?vec3(.7,.1,.2):vec3(1.,.36,.54));
+  col=mix(col,rc,max(ring*.85,max(hb,vb))*C.z);
+  vec2 q=gl_FragCoord.xy/R-.5;col*=1.-dot(q,q)*.6;
+  o=vec4(col,1.);
+}`;
+
+let U={},pr=null;
+if(gl){
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);
+    if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){$('err').textContent='Shader error: '+gl.getShaderInfoLog(x);}return x;};
+  pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));
+  gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){$('err').textContent='Link error: '+gl.getProgramInfoLog(pr);}
+  gl.useProgram(pr);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+}
+
+/* ---------- state ---------- */
+let scale=Math.min(window.devicePixelRatio||1,1.5),W=0,H=0;
+function resize(){W=Math.round(innerWidth*scale);H=Math.round(innerHeight*scale);cv.width=W;cv.height=H;if(gl)gl.viewport(0,0,W,H);}
+addEventListener('resize',resize);resize();
+
+const B=new Float32Array(8).fill(.12);
+const mounds=[];const Mbuf=new Float32Array(256);const Hbuf=new Float32Array(64);
+const hits=[];
+let N=26,P=0,started=false,cutMode=false,brush=.2,T=0,Z=[0,0],seed=1;
+const hover={x:0,y:0,on:0};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ts=reduced?.2:1;
+
+/* ---------- terrain math (mirrors the shader) ---------- */
+const fract=x=>x-Math.floor(x);
+function hash(ix,iy){const qx=Math.imul(ix|0,1597334673)>>>0,qy=Math.imul(iy|0,3812015801|0)>>>0;
+  return (Math.imul((qx^qy)|0,1597334673)>>>0)/4294967295;}
+function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+  const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+  const a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1);
+  const ab=a+(b-a)*ux,cd=c+(d-c)*ux;return ab+(cd-ab)*uy;}
+function fbm(x,y){let s=0,a=.5;for(let i=0;i<4;i++){s+=a*noise(x,y);x=x*2.03+1.7;y=y*2.03+9.2;a*=.5;}return s;}
+function heightAt(x,y){
+  const bass=B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
+  const qx=x+Z[0],qy=y+Z[1];
+  const wx=fbm(qx*1.2+T*.04,qy*1.2+T*.04),wy=fbm(qx*1.2+5.2-T*.035,qy*1.2+1.3-T*.035);
+  const k=.6+bass*1.2;
+  let h=fbm(qx*1.4+wx*k,qy*1.4+wy*k)*.9;
+  const r=Math.hypot(x,y);
+  h+=bass*.35*Math.exp(-r*r*1.2);
+  h+=mid*.08*Math.sin(r*14-T*3);
+  h+=hi*.025*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
+  for(const m of mounds){const dx=x-m.x,dy=y-m.y;h+=m.a*(1+bass*.4)*Math.exp(-(dx*dx+dy*dy)/(m.r*m.r));}
+  return h;
+}
+
+/* ---------- seeds ---------- */
+function setSeed(n,write){
+  seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
+  $('seedNum').textContent='#'+n;
+  if(write){try{location.hash='seed-'+n;}catch(_){}}
+}
+function seedFromHash(){const m=/^#seed-(\d{1,6})$/.exec(location.hash||'');return m?+m[1]:null;}
+setSeed(seedFromHash()??(1+Math.floor(Math.random()*9999)),false);
+addEventListener('hashchange',()=>{const s=seedFromHash();if(s!==null&&s!==seed)setSeed(s,false);});
+const newSeed=()=>setSeed(1+Math.floor(Math.random()*9999),true);
+
+/* ---------- grading ---------- */
+function toP(e){const r=cv.getBoundingClientRect();const m=Math.min(r.width,r.height);
+  return{x:((e.clientX-r.left)-r.width/2)/m*2,y:(r.height/2-(e.clientY-r.top))/m*2};}
+function addMound(p,s){
+  const a=.11*s;
+  if(mounds.length<64){mounds.push({x:p.x,y:p.y,r:brush,a});return;}
+  let best=mounds[0],bd=1e9;
+  for(const m of mounds){const d=(m.x-p.x)**2+(m.y-p.y)**2;if(d<bd){bd=d;best=m;}}
+  best.a=Math.max(-1.2,Math.min(1.2,best.a+a*.7));best.r=Math.min(.6,Math.max(best.r,brush)*1.02);
+}
+let drag=null,last=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  if(!started)return;
+  cv.setPointerCapture(e.pointerId);
+  const p=toP(e);hover.x=p.x;hover.y=p.y;hover.on=1;
+  drag={s:(e.button===2||e.shiftKey||cutMode)?-1:1};
+  addMound(p,drag.s);last=p;
+});
+cv.addEventListener('pointermove',e=>{
+  const p=toP(e);hover.x=p.x;hover.y=p.y;hover.on=1;
+  if(drag&&Math.hypot(p.x-last.x,p.y-last.y)>brush*.18){addMound(p,drag.s);last=p;}
+});
+const endDrag=()=>{drag=null;};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',()=>{hover.on=0;});
+
+/* ---------- audio ---------- */
+let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false;
+function ctx(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=.85;
+    an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.7;an.minDecibels=-90;an.maxDecibels=-20;
+    master.connect(an);an.connect(ac.destination);
+    data=new Uint8Array(an.frequencyBinCount);
+  }
+  ac.resume();
+}
+function stopAll(){
+  if(synth){synth.stop();synth=null;}
+  if(bufSrc){try{bufSrc.stop();}catch(_){}bufSrc=null;}
+  mode=null;
+}
+
+function makeTerrainSynth(){
+  const BPM=118,spb=60/BPM,s16=spb/4,STEPS=32,LANES=12;
+  const bus=ac.createGain();bus.gain.value=.9;bus.connect(master);
+  const dl=ac.createDelay(1);dl.delayTime.value=spb*.75;
+  const fb=ac.createGain();fb.gain.value=.36;const wet=ac.createGain();wet.gain.value=.38;
+  dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(bus);
+  const noiseBuf=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);
+  {const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  const pf=ac.createBiquadFilter();pf.type='lowpass';pf.frequency.value=480;pf.Q.value=4;
+  const pg=ac.createGain();pg.gain.value=.05;pf.connect(pg);pg.connect(bus);
+  const lfo=ac.createOscillator();lfo.frequency.value=.06;const lg=ac.createGain();lg.gain.value=320;
+  lfo.connect(lg);lg.connect(pf.frequency);lfo.start();
+  const pads=[[1,-8],[1,8],[1.5,0]].map(([mul,det])=>{const o=ac.createOscillator();o.type='sawtooth';
+    o.frequency.value=110*mul;o.detune.value=det;o.connect(pf);o.start();return{o,mul};});
+  const roots=[110,87.31,130.81,98];
+  const SC=[0,3,5,7,10];
+  function chord(bar,t){for(const p of pads)p.o.frequency.setTargetAtTime(roots[bar]*p.mul,t,.25);}
+  function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);
+    o.frequency.exponentialRampToValueAtTime(42,t+.13);g.gain.setValueAtTime(.85,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);
+    o.connect(g);g.connect(bus);o.start(t);o.stop(t+.5);}
+  function hat(t,v){const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=7500;
+    const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+    s.connect(f);f.connect(g);g.connect(bus);s.start(t);s.stop(t+.08);}
+  function pluck(t,lv,yN){
+    const k=((lv%10)+10)%10;const semi=SC[k%5]+12*Math.floor(k/5);
+    const o=ac.createOscillator();o.type='triangle';o.frequency.value=220*2**(semi/12);
+    const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700+yN*4500;f.Q.value=6;
+    const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.15,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
+    o.connect(f);f.connect(g);g.connect(bus);g.connect(dl);o.start(t);o.stop(t+.45);}
+  const prevMaj=new Array(LANES).fill(0),prevMin=new Array(LANES).fill(0);
+  function sched(s,t){
+    const sw=s%STEPS;
+    if(s%16===0)chord(Math.floor(s/16)%4,t);
+    if(s%4===0)kick(t);
+    const mm=Math.min(W,H),ax=W/mm,ay=H/mm;
+    const x=-ax+(sw+.5)/STEPS*2*ax;
+    const notes=[];let minorX=0;
+    for(let l=0;l<LANES;l++){
+      const y=-ay*.9+(l+.5)/LANES*1.8*ay;
+      const h=heightAt(x,y);
+      const lMin=Math.floor(h*N),lMaj=Math.floor(h*N/5);
+      if(sw>0){
+        minorX+=Math.abs(lMin-prevMin[l]);
+        if(lMaj!==prevMaj[l])notes.push({x,y,lv:Math.max(lMaj,prevMaj[l]),yN:(y/ay+1)/2});
+      }
+      prevMin[l]=lMin;prevMaj[l]=lMaj;
+    }
+    while(notes.length>3)notes.splice(Math.floor(Math.random()*notes.length),1);
+    for(const n of notes){pluck(t,n.lv,n.yN);hits.push({x:n.x,y:n.y,t,lv:n.lv});}
+    if(minorX>0)hat(t,Math.min(.16,.012*minorX));
+    while(hits.length>16)hits.shift();
+  }
+  let step=0,nextT=ac.currentTime+.08;const t0=nextT;
+  const timer=setInterval(()=>{while(nextT<ac.currentTime+.12){sched(step,nextT);nextT+=s16;step=(step+1)%128;}},25);
+  return{
+    phase(){const sweep=STEPS*s16;return Math.max(0,((ac.currentTime-t0)%sweep)/sweep);},
+    stop(){clearInterval(timer);const t=ac.currentTime;bus.gain.setTargetAtTime(0,t,.05);hits.length=0;
+      setTimeout(()=>{pads.forEach(p=>p.o.stop());lfo.stop();bus.disconnect();},300);}
+  };
+}
+
+function begin(){started=true;$('start').style.display='none';$('bar').hidden=false;$('tools').hidden=false;}
+let paused=false,modeLabel='Silent';
+function syncPlay(){
+  const playing=!!mode&&!paused;
+  $('icoPlay').style.display=playing?'none':'';$('icoPause').style.display=playing?'':'none';
+  $('playLbl').textContent=playing?'Pause':'Play';$('bPlay').setAttribute('aria-label',playing?'Pause':'Play');
+  $('status').textContent=paused&&mode?'Paused · '+modeLabel:modeLabel;
+}
+function setMode(m,label){
+  mode=m;modeLabel=label;paused=false;
+  $('bSynth').setAttribute('aria-pressed',String(m==='synth'));$('bTrack').classList.toggle('on',m==='file');
+  syncPlay();
+}
+function togglePlay(){
+  if(!mode){startSynth();return;}
+  paused=!paused;
+  if(paused)ac.suspend();else ac.resume();
+  syncPlay();
+}
+function startSynth(){try{ctx();stopAll();synth=makeTerrainSynth();setMode('synth','Terrain · 118 BPM');begin();}
+  catch(e){$('err').textContent='Audio couldn’t start in this browser.';}}
+async function playFile(f){
+  if(!f)return;
+  try{
+    ctx();
+    const buf=await ac.decodeAudioData(await f.arrayBuffer());
+    stopAll();
+    bufSrc=ac.createBufferSource();bufSrc.buffer=buf;bufSrc.loop=true;bufSrc.connect(master);bufSrc.start();
+    setMode('file',f.name);begin();
+  }catch(e){$('err').textContent='That file couldn’t be decoded. Try an MP3 or WAV.';$('status').textContent='Couldn’t read that file';}
+}
+
+$('goSynth').addEventListener('click',startSynth);
+$('goSilent').addEventListener('click',()=>{begin();setMode(null,'Silent');});
+$('bSynth').addEventListener('click',()=>{if(mode!=='synth')startSynth();else if(paused)togglePlay();});
+$('bPlay').addEventListener('click',togglePlay);
+$('file').addEventListener('change',e=>{playFile(e.target.files[0]);e.target.value='';});
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging');});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');playFile(e.dataTransfer.files[0]);});
+function setCut(v){cutMode=v;$('bCut').setAttribute('aria-pressed',String(v));$('bRaise').setAttribute('aria-pressed',String(!v));}
+$('bRaise').addEventListener('click',()=>setCut(false));
+$('bCut').addEventListener('click',()=>setCut(true));
+$('bClear').addEventListener('click',()=>{mounds.length=0;});
+$('bSeed').addEventListener('click',newSeed);
+$('brush').addEventListener('input',e=>{brush=+e.target.value/100;});
+$('nRange').addEventListener('input',e=>{N=+e.target.value;});
+$('pal').addEventListener('change',e=>{P=+e.target.value;document.body.classList.toggle('survey',P===2);});
+$('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').setAttribute('aria-pressed',String(muted));
+  if(master)master.gain.setTargetAtTime(muted?0:.85,ac.currentTime,.03);});
+addEventListener('keydown',e=>{
+  if(!started||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  const k=e.key.toLowerCase();
+  if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();togglePlay();return;}
+  if(k==='c')mounds.length=0;else if(k==='m')$('bMute').click();else if(k==='s')newSeed();
+  else if(k==='r')setCut(false);else if(k==='x')setCut(true);
+});
+
+/* ---------- bands ---------- */
+const edges=[30,60,120,250,500,1000,2500,6000,14000];
+function bands(t){
+  if(!an||!mode||paused){for(let i=0;i<8;i++){const v=.12+.08*Math.sin(t*.6+i);B[i]+=(v-B[i])*.05;}return;}
+  an.getByteFrequencyData(data);
+  const hz=ac.sampleRate/2/data.length;
+  for(let i=0;i<8;i++){
+    const a=Math.max(1,Math.floor(edges[i]/hz)),b=Math.max(a+1,Math.floor(edges[i+1]/hz));
+    let s=0;for(let k=a;k<b&&k<data.length;k++)s+=data[k];
+    let v=s/(b-a)/255;v=Math.min(1,Math.max(0,(v-.2)/.8)*1.4);
+    B[i]+=(v-B[i])*(v>B[i]?.5:.15);
+  }
+}
+
+/* ---------- loop ---------- */
+let prev=performance.now(),ema=16;
+function frame(now){
+  const dt=Math.min(.1,(now-prev)/1000);prev=now;T+=dt*ts;
+  ema=ema*.95+dt*1000*.05;
+  if(ema>28&&scale>.55){scale*=.8;resize();ema=16;}
+  bands(now/1000);
+  if(gl&&pr){
+    Mbuf.fill(0);mounds.forEach((m,i)=>{Mbuf[i*4]=m.x;Mbuf[i*4+1]=m.y;Mbuf[i*4+2]=m.r;Mbuf[i*4+3]=m.a;});
+    Hbuf.fill(0);for(let i=0;i<16;i++)Hbuf[i*4+2]=-1;
+    let ph=0,on=0;
+    if(synth&&mode==='synth'){
+      const mm=Math.min(W,H),ax=W/mm;ph=-ax+synth.phase()*2*ax;on=1;
+      hits.forEach((h,i)=>{Hbuf[i*4]=h.x;Hbuf[i*4+1]=h.y;Hbuf[i*4+2]=(ac.currentTime-h.t)/.75;Hbuf[i*4+3]=h.lv;});
+    }
+    gl.uniform2f(U.R,W,H);gl.uniform1f(U.T,T);gl.uniform1fv(U.B,B);
+    gl.uniform4fv(U.M,Mbuf);gl.uniform1i(U.MN,mounds.length);
+    gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
+    gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
+    gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
