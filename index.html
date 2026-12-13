@@ -139,6 +139,7 @@ body.survey #bPlay{color:#f6f1e5}
 select{appearance:none;background:transparent}
 select option{color:#111}
 #status{font-size:13px;color:var(--dim);padding:0 6px;max-width:22ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#audioErr{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--acc);color:var(--ink);font-size:14px}
 #dropHint{position:fixed;inset:0;display:none;place-items:center;font-size:28px;font-weight:700;background:rgba(5,6,12,.6);pointer-events:none}
 body.dragging #dropHint{display:grid}
 </style>
@@ -163,6 +164,7 @@ body.dragging #dropHint{display:grid}
 <input type="file" id="file" class="vh" accept="audio/*">
 <input type="file" id="lxFile" class="vh" accept=".xml,.landxml,application/xml,text/xml">
 <div id="dropHint">Drop to play</div>
+<div id="audioErr" role="alert" hidden></div>
 
 <script>
 {
@@ -657,33 +659,51 @@ function togglePlay(){
 }
 function startSynth(){try{ctx();stopAll();synth=makeTerrainSynth();setMode('synth','Terrain · '+synth.bpm+' BPM');begin();}
   catch(e){$('err').textContent='Audio couldn’t start in this browser.';}}
+async function sniffAudio(f){
+  const u=new Uint8Array(await f.slice(0,16).arrayBuffer()),str=(a,i,n)=>String.fromCharCode(...a.slice(i,i+n));
+  let off=0;
+  if(str(u,0,3)==='ID3')off=10+((u[6]&127)<<21|(u[7]&127)<<14|(u[8]&127)<<7|(u[9]&127))+((u[5]&16)?10:0);
+  const v=new Uint8Array(await f.slice(off,off+64).arrayBuffer()),m=str(v,0,4);
+  const info={off,id3:off>0,kind:'unknown'};
+  if(m==='fLaC'){info.kind='FLAC';if(v.length>=26){const q=18;info.rate=(v[q]<<12)|(v[q+1]<<4)|(v[q+2]>>4);info.ch=((v[q+2]>>1)&7)+1;info.bits=(((v[q+2]&1)<<4)|(v[q+3]>>4))+1;}}
+  else if(m==='OggS')info.kind='Ogg';else if(m==='RIFF')info.kind='WAV';else if(str(v,4,4)==='ftyp')info.kind='MP4/M4A';
+  else if(v[0]===0xFF&&(v[1]&0xE0)===0xE0)info.kind='MP3';else if(info.id3)info.kind='MP3';
+  return info;
+}
+function playElement(src){
+  return new Promise((ok,bad)=>{
+    const url=URL.createObjectURL(src),el=new Audio();el.loop=true;el.preload='auto';
+    el.oncanplay=()=>ok(el);el.onerror=()=>{URL.revokeObjectURL(url);bad(new Error((el.error&&el.error.message)||'media error '+(el.error&&el.error.code)));};
+    el.src=url;
+  });
+}
 async function playFile(f){
   if(!f)return;
   ctx();
-  $('status').textContent='Loading '+f.name+'…';
-  const url=URL.createObjectURL(f),el=new Audio();
-  el.loop=true;el.preload='auto';el.src=url;
+  $('status').textContent='Loading '+f.name+'…';$('err').textContent='';$('audioErr').hidden=true;
+  let info={kind:'unknown'};try{info=await sniffAudio(f);}catch(_){}
+  const src=info.id3&&info.kind==='FLAC'?new Blob([f.slice(info.off)],{type:'audio/flac'}):f;
+  const errs=[];
   try{
-    await new Promise((ok,bad)=>{el.oncanplay=ok;el.onerror=()=>bad(el.error);});
+    const el=await playElement(src);
     stopAll();
     audioEl=el;mediaSrc=ac.createMediaElementSource(el);mediaSrc.connect(master);
     await el.play();
-    setMode('file',f.name);begin();
-  }catch(e){
-    if(audioEl===el){audioEl=null;try{mediaSrc.disconnect();}catch(_){}}
-    URL.revokeObjectURL(url);
-    try{
-      const buf=await ac.decodeAudioData(await f.arrayBuffer());
-      stopAll();
-      bufSrc=ac.createBufferSource();bufSrc.buffer=buf;bufSrc.loop=true;bufSrc.connect(master);bufSrc.start();
-      setMode('file',f.name);begin();
-    }catch(e2){
-      const why=(e2&&e2.message)||(e&&e.message)||'';
-      $('err').textContent='This browser can’t play that file'+(why?' ('+why+')':'')+'.';
-      $('status').textContent='Couldn’t play '+f.name;
-    }
-  }
+    setMode('file',f.name);begin();return;
+  }catch(e){errs.push(e&&e.message);if(audioEl&&!mode){try{mediaSrc.disconnect();}catch(_){}audioEl=null;}}
+  try{
+    const buf=await ac.decodeAudioData(await src.arrayBuffer());
+    stopAll();
+    bufSrc=ac.createBufferSource();bufSrc.buffer=buf;bufSrc.loop=true;bufSrc.connect(master);bufSrc.start();
+    setMode('file',f.name);begin();return;
+  }catch(e){errs.push(e&&e.message);}
+  const desc=info.kind+(info.bits?', '+info.bits+'-bit, '+(info.rate/1000)+' kHz, '+(info.ch===2?'stereo':info.ch+' ch'):'')+(info.id3?', with an ID3 tag':'');
+  $('err').textContent='';
+  $('status').textContent='Couldn’t play '+f.name;
+  $('surfInfo').textContent='';
+  showAudioError('This browser couldn’t play '+f.name+' ('+desc+'). '+errs.filter(Boolean).join(' / '));
 }
+function showAudioError(msg){const e=$('audioErr');e.textContent=msg;e.hidden=false;clearTimeout(showAudioError.t);showAudioError.t=setTimeout(()=>{e.hidden=true;},14000);}
 
 $('goSynth').addEventListener('click',startSynth);
 $('goSilent').addEventListener('click',()=>{begin();setMode(null,'Silent');});
