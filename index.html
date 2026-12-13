@@ -28,7 +28,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 02</span></header>
+<header>benetelrae<span>contours · study 03</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -80,11 +80,12 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <button id="bSeed" title="New terrain (S)">New seed</button>
     <button id="bClear" title="Clear grading (C)">Clear</button>
   </div>
-  <div class="seed">Terrain <span id="seedNum"></span></div>
+  <div class="seed">Terrain <b id="seedNum"></b><br><span id="seedInfo"></span></div>
   <ul class="legend">
     <li><b>The sweeping line plays the map.</b></li>
     <li>Thick contours it crosses are notes. Higher ground, higher pitch.</li>
     <li>Thin contours are hats, so steep ground gets busy.</li>
+    <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
   </ul>
 </aside>
 
@@ -109,6 +110,7 @@ body.dragging #dropHint{display:grid}
     <button id="bSynth" aria-pressed="false" title="The map plays itself">Terrain</button>
     <label class="btn" for="file" id="bTrack" title="Load an audio file (MP3, WAV, etc.)">Track</label>
   </span>
+  <button id="bChords" aria-pressed="false" title="Play each contour note as a triad (H)">Chords</button>
   <span id="status">Silent</span>
   <span class="sep"></span>
   <label class="rng">Contours <input id="nRange" type="range" min="10" max="60" value="26"></label>
@@ -136,15 +138,18 @@ precision highp float;
 out vec4 o;
 uniform vec2 R;uniform float T;uniform float B[8];uniform vec4 M[64];uniform int MN;uniform float N;uniform int P;
 uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
+uniform vec4 WA;uniform vec4 WB;
 float hash(vec2 i){uvec2 q=uvec2(ivec2(i))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;return float(n)*(1./4294967295.);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float fbm(vec2 p){float s=0.,a=.5,n=0.;for(int i=0;i<4;i++){s+=a*noise(p);n+=a;p=p*2.03+vec2(1.7,9.2);a*=WA.w;}return s/n;}
 float height(vec2 p){
   float bass=B[0]+B[1]*.6;float mid=(B[2]+B[3]+B[4])/3.;float hi=(B[5]+B[6]+B[7])/3.;
-  vec2 q=p+Z;
-  vec2 w=vec2(fbm(q*1.2+T*.04),fbm(q*1.2+vec2(5.2,1.3)-T*.035));
-  float h=fbm(q*1.4+w*(.6+bass*1.2))*.9;
+  vec2 q=p*WA.x+Z;float tf=T*WB.z;
+  vec2 w=vec2(fbm(q*1.2+tf*.04),fbm(q*1.2+vec2(5.2,1.3)-tf*.035));
+  float h0=fbm(q*1.4+w*(WA.y+bass*1.2));
+  float h=mix(h0,1.-abs(h0*2.-1.),WA.z)*.9;
+  h-=WB.x*dot(p,p)*.12;
   float r=length(p);
   h+=bass*.35*exp(-r*r*1.2);
   h+=mid*.08*sin(r*14.-T*3.);
@@ -155,7 +160,7 @@ float height(vec2 p){
 vec3 pal(float t){
   vec3 c=P==1?vec3(2.,1.,0.):vec3(1.);
   vec3 d=P==1?vec3(.5,.2,.25):vec3(0.,.33,.67);
-  return .5+.5*cos(6.28318*(c*t+d));
+  return .5+.5*cos(6.28318*(c*(t+WB.y)+d));
 }
 void main(){
   float m=min(R.x,R.y);float px=2./m;
@@ -218,7 +223,7 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH','WA','WB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
 }
 
 /* ---------- state ---------- */
@@ -242,13 +247,15 @@ function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
   const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
   const a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1);
   const ab=a+(b-a)*ux,cd=c+(d-c)*ux;return ab+(cd-ab)*uy;}
-function fbm(x,y){let s=0,a=.5;for(let i=0;i<4;i++){s+=a*noise(x,y);x=x*2.03+1.7;y=y*2.03+9.2;a*=.5;}return s;}
+function fbm(x,y){let s=0,a=.5,n=0;for(let i=0;i<4;i++){s+=a*noise(x,y);n+=a;x=x*2.03+1.7;y=y*2.03+9.2;a*=world.gain;}return s/n;}
 function heightAt(x,y){
   const bass=B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
-  const qx=x+Z[0],qy=y+Z[1];
-  const wx=fbm(qx*1.2+T*.04,qy*1.2+T*.04),wy=fbm(qx*1.2+5.2-T*.035,qy*1.2+1.3-T*.035);
-  const k=.6+bass*1.2;
-  let h=fbm(qx*1.4+wx*k,qy*1.4+wy*k)*.9;
+  const qx=x*world.freq+Z[0],qy=y*world.freq+Z[1],tf=T*world.flow;
+  const wx=fbm(qx*1.2+tf*.04,qy*1.2+tf*.04),wy=fbm(qx*1.2+5.2-tf*.035,qy*1.2+1.3-tf*.035);
+  const k=world.warp+bass*1.2;
+  const h0=fbm(qx*1.4+wx*k,qy*1.4+wy*k);
+  let h=(h0+((1-Math.abs(h0*2-1))-h0)*world.ridge)*.9;
+  h-=world.island*(x*x+y*y)*.12;
   const r=Math.hypot(x,y);
   h+=bass*.35*Math.exp(-r*r*1.2);
   h+=mid*.08*Math.sin(r*14-T*3);
@@ -258,15 +265,43 @@ function heightAt(x,y){
 }
 
 /* ---------- seeds ---------- */
+const NOTES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const MODES=[
+  ['minor pentatonic',[0,3,5,7,10]],['major pentatonic',[0,2,4,7,9]],['dorian',[0,2,3,5,7,9,10]],
+  ['aeolian',[0,2,3,5,7,8,10]],['phrygian',[0,1,3,5,7,8,10]],['lydian',[0,2,4,6,7,9,11]],['mixolydian',[0,2,4,5,7,9,10]]];
+const PROGS=[[0,5,3,4],[0,3,4,0],[0,6,5,4],[0,2,5,4],[0,0,3,3],[0,4,5,3],[0,1,0,6]];
+const DRUMS=[
+  {name:'four on the floor',kick:[0,4,8,12],clap:[4,12]},
+  {name:'broken',kick:[0,6,10],clap:[4,12]},
+  {name:'half-time',kick:[0,11],clap:[8]},
+  {name:'sparse',kick:[0,8],clap:[]},
+  {name:'skippy',kick:[0,3,8,11],clap:[4,12,15]}];
+const WAVES=['triangle','square','sawtooth','sine'];
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let world=null;
+function makeWorld(n){
+  const r=rng(n*2654435761),pick=a=>a[Math.floor(r()*a.length)],lerp=(a,b)=>a+(b-a)*r();
+  const mode=pick(MODES),root=Math.floor(r()*12);
+  return{
+    freq:lerp(.6,1.9),warp:lerp(.2,1.3),ridge:r()<.5?0:lerp(.3,1),gain:lerp(.38,.62),
+    island:lerp(-.6,.8),hue:r(),flow:lerp(.4,2.2),
+    bpm:92+2*Math.floor(r()*23),root,base:52+((root-4+12)%12),modeName:mode[0],scale:mode[1],
+    prog:pick(PROGS),drum:pick(DRUMS),swing:r()<.5?0:lerp(.05,.2),
+    pluckWave:pick(WAVES),padWave:pick(['sawtooth','triangle','square']),delayBeats:pick([.75,.5,2/3,1])
+  };
+}
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
+  world=makeWorld(n);
   $('seedNum').textContent='#'+n;
+  $('seedInfo').textContent=NOTES[world.root]+' '+world.modeName+' · '+world.bpm+' BPM · '+world.drum.name;
   if(write){try{location.hash='seed-'+n;}catch(_){}}
 }
+const reseed=n=>{setSeed(n,true);if(mode==='synth')startSynth();};
 function seedFromHash(){const m=/^#seed-(\d{1,6})$/.exec(location.hash||'');return m?+m[1]:null;}
 setSeed(seedFromHash()??(1+Math.floor(Math.random()*9999)),false);
-addEventListener('hashchange',()=>{const s=seedFromHash();if(s!==null&&s!==seed)setSeed(s,false);});
-const newSeed=()=>setSeed(1+Math.floor(Math.random()*9999),true);
+addEventListener('hashchange',()=>{const s=seedFromHash();if(s!==null&&s!==seed)reseed(s);});
+const newSeed=()=>reseed(1+Math.floor(Math.random()*9999));
 
 /* ---------- grading ---------- */
 function toP(e){const r=cv.getBoundingClientRect();const m=Math.min(r.width,r.height);
@@ -296,7 +331,7 @@ cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',end
 cv.addEventListener('pointerleave',()=>{hover.on=0;});
 
 /* ---------- audio ---------- */
-let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false;
+let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false,chords=false;
 function ctx(){
   if(!ac){
     ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -314,39 +349,49 @@ function stopAll(){
 }
 
 function makeTerrainSynth(){
-  const BPM=118,spb=60/BPM,s16=spb/4,STEPS=32,LANES=12;
+  const wd=world,BPM=wd.bpm,spb=60/BPM,s16=spb/4,STEPS=32,LANES=12;
+  const mtof=m=>440*2**((m-69)/12);
+  const SC=wd.scale,L=SC.length;
+  const semiOf=d=>{const i=((d%L)+L)%L;return SC[i]+12*Math.floor(d/L);};
   const bus=ac.createGain();bus.gain.value=.9;bus.connect(master);
-  const dl=ac.createDelay(1);dl.delayTime.value=spb*.75;
+  const dl=ac.createDelay(2);dl.delayTime.value=spb*wd.delayBeats;
   const fb=ac.createGain();fb.gain.value=.36;const wet=ac.createGain();wet.gain.value=.38;
   dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(bus);
-  const noiseBuf=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);
+  const noiseBuf=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);
   {const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
   const pf=ac.createBiquadFilter();pf.type='lowpass';pf.frequency.value=480;pf.Q.value=4;
-  const pg=ac.createGain();pg.gain.value=.05;pf.connect(pg);pg.connect(bus);
+  const pg=ac.createGain();pg.gain.value=wd.padWave==='square'?.035:.05;pf.connect(pg);pg.connect(bus);
   const lfo=ac.createOscillator();lfo.frequency.value=.06;const lg=ac.createGain();lg.gain.value=320;
   lfo.connect(lg);lg.connect(pf.frequency);lfo.start();
-  const pads=[[1,-8],[1,8],[1.5,0]].map(([mul,det])=>{const o=ac.createOscillator();o.type='sawtooth';
-    o.frequency.value=110*mul;o.detune.value=det;o.connect(pf);o.start();return{o,mul};});
-  const roots=[110,87.31,130.81,98];
-  const SC=[0,3,5,7,10];
-  function chord(bar,t){for(const p of pads)p.o.frequency.setTargetAtTime(roots[bar]*p.mul,t,.25);}
+  const pads=[-7,0,7].map(det=>{const o=ac.createOscillator();o.type=wd.padWave;
+    o.frequency.value=mtof(wd.base-12);o.detune.value=det;o.connect(pf);o.start();return o;});
+  function chord(bar,t){const d=wd.prog[bar];[0,2,4].forEach((j,i)=>pads[i].frequency.setTargetAtTime(mtof(wd.base-12+semiOf(d+j)),t,.25));}
   function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);
     o.frequency.exponentialRampToValueAtTime(42,t+.13);g.gain.setValueAtTime(.85,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);
     o.connect(g);g.connect(bus);o.start(t);o.stop(t+.5);}
-  function hat(t,v){const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=7500;
-    const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
-    s.connect(f);f.connect(g);g.connect(bus);s.start(t);s.stop(t+.08);}
-  function pluck(t,lv,yN){
-    const k=((lv%10)+10)%10;const semi=SC[k%5]+12*Math.floor(k/5);
-    const o=ac.createOscillator();o.type='triangle';o.frequency.value=220*2**(semi/12);
+  function noiseHit(t,v,type,freq,q,dec){const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;
+    const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dec);
+    s.connect(f);f.connect(g);g.connect(bus);s.start(t);s.stop(t+dec+.02);}
+  const hat=(t,v)=>noiseHit(t,v,'highpass',7500,.7,.05);
+  const clap=t=>{noiseHit(t,.22,'bandpass',1500,.9,.14);noiseHit(t+.012,.15,'bandpass',1700,.9,.1);};
+  function voice(t,midi,yN,gain){
+    const o=ac.createOscillator();o.type=wd.pluckWave;o.frequency.value=mtof(midi);
     const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700+yN*4500;f.Q.value=6;
-    const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.15,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
+    const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
     o.connect(f);f.connect(g);g.connect(bus);g.connect(dl);o.start(t);o.stop(t+.45);}
+  function pluck(t,lv,yN){
+    const d=((lv%(2*L))+2*L)%(2*L);
+    const soft=wd.pluckWave==='square'||wd.pluckWave==='sawtooth'?.7:1;
+    if(chords){[0,2,4].forEach(j=>voice(t,wd.base+semiOf(d+j),yN,.075*soft));}
+    else voice(t,wd.base+semiOf(d),yN,.15*soft);
+  }
   const prevMaj=new Array(LANES).fill(0),prevMin=new Array(LANES).fill(0);
   function sched(s,t){
-    const sw=s%STEPS;
-    if(s%16===0)chord(Math.floor(s/16)%4,t);
-    if(s%4===0)kick(t);
+    const sw=s%STEPS,s16i=s%16;
+    const tt=t+(s%2?wd.swing*s16:0);
+    if(s16i===0)chord(Math.floor(s/16)%4,t);
+    if(wd.drum.kick.includes(s16i))kick(tt);
+    if(wd.drum.clap.includes(s16i))clap(tt);
     const mm=Math.min(W,H),ax=W/mm,ay=H/mm;
     const x=-ax+(sw+.5)/STEPS*2*ax;
     const notes=[];let minorX=0;
@@ -360,17 +405,19 @@ function makeTerrainSynth(){
       }
       prevMin[l]=lMin;prevMaj[l]=lMaj;
     }
-    while(notes.length>3)notes.splice(Math.floor(Math.random()*notes.length),1);
-    for(const n of notes){pluck(t,n.lv,n.yN);hits.push({x:n.x,y:n.y,t,lv:n.lv});}
-    if(minorX>0)hat(t,Math.min(.16,.012*minorX));
+    const cap=chords?2:3;
+    while(notes.length>cap)notes.splice(Math.floor(Math.random()*notes.length),1);
+    for(const n of notes){pluck(tt,n.lv,n.yN);hits.push({x:n.x,y:n.y,t:tt,lv:n.lv});}
+    if(minorX>0)hat(tt,Math.min(.16,.012*minorX));
     while(hits.length>16)hits.shift();
   }
   let step=0,nextT=ac.currentTime+.08;const t0=nextT;
   const timer=setInterval(()=>{while(nextT<ac.currentTime+.12){sched(step,nextT);nextT+=s16;step=(step+1)%128;}},25);
   return{
+    bpm:BPM,
     phase(){const sweep=STEPS*s16;return Math.max(0,((ac.currentTime-t0)%sweep)/sweep);},
     stop(){clearInterval(timer);const t=ac.currentTime;bus.gain.setTargetAtTime(0,t,.05);hits.length=0;
-      setTimeout(()=>{pads.forEach(p=>p.o.stop());lfo.stop();bus.disconnect();},300);}
+      setTimeout(()=>{pads.forEach(o=>o.stop());lfo.stop();bus.disconnect();},300);}
   };
 }
 
@@ -393,7 +440,7 @@ function togglePlay(){
   if(paused)ac.suspend();else ac.resume();
   syncPlay();
 }
-function startSynth(){try{ctx();stopAll();synth=makeTerrainSynth();setMode('synth','Terrain · 118 BPM');begin();}
+function startSynth(){try{ctx();stopAll();synth=makeTerrainSynth();setMode('synth','Terrain · '+synth.bpm+' BPM');begin();}
   catch(e){$('err').textContent='Audio couldn’t start in this browser.';}}
 async function playFile(f){
   if(!f)return;
@@ -410,6 +457,7 @@ $('goSynth').addEventListener('click',startSynth);
 $('goSilent').addEventListener('click',()=>{begin();setMode(null,'Silent');});
 $('bSynth').addEventListener('click',()=>{if(mode!=='synth')startSynth();else if(paused)togglePlay();});
 $('bPlay').addEventListener('click',togglePlay);
+$('bChords').addEventListener('click',()=>{chords=!chords;$('bChords').setAttribute('aria-pressed',String(chords));});
 $('file').addEventListener('change',e=>{playFile(e.target.files[0]);e.target.value='';});
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging');});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
@@ -430,7 +478,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();togglePlay();return;}
   if(k==='c')mounds.length=0;else if(k==='m')$('bMute').click();else if(k==='s')newSeed();
-  else if(k==='r')setCut(false);else if(k==='x')setCut(true);
+  else if(k==='h')$('bChords').click();else if(k==='r')setCut(false);else if(k==='x')setCut(true);
 });
 
 /* ---------- bands ---------- */
@@ -466,7 +514,7 @@ function frame(now){
     gl.uniform4fv(U.M,Mbuf);gl.uniform1i(U.MN,mounds.length);
     gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
     gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
-    gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
+    gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   requestAnimationFrame(frame);
