@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>benetelrae — contours</title>
-<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Visitors can also load a LandXML TIN surface, such as a grading plan, and play real ground. Glowing spectrum, acid, survey-paper and black-and-grey mono contour styles; resembles a music visualizer crossed with a topo map and a step sequencer. It also has featured tracks to play.">
+<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Visitors can also load a LandXML TIN surface, such as a grading plan, and play real ground. Glowing spectrum, acid, survey-paper and black-and-grey mono contour styles; resembles a music visualizer crossed with a topo map and a step sequencer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap">
 <style>
@@ -40,7 +40,6 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #start p{color:var(--dim);margin:0 0 22px;max-width:60ch}
 #start .row{display:flex;flex-wrap:wrap;gap:10px}
 #err{color:var(--acc)}
-.feat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;color:var(--dim);font-size:14px}
 #start a,#tools a{color:var(--acc)}
 </style>
 <div id="start">
@@ -51,11 +50,6 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
       <button class="primary" id="goSynth">Play the terrain</button>
       <label class="btn" for="file">Load a track</label>
       <button id="goSilent">Just draw</button>
-    </div>
-    <div class="feat"><span>Or start with a track:</span>
-      <button data-trk="enemy"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy · Brian Foye + the alright bros.</button>
-      <button data-trk="nation"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Watch the Nation · Du Rock</button>
-      <button data-trk="eastern"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Easternization · Deskhop</button>
     </div>
     <p id="err"></p>
   </div>
@@ -76,9 +70,6 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #tools .rng{padding:0}
 #tools .rng input{flex:1;width:auto}
 .seed{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
-#tools .trk{width:100%;justify-content:flex-start}
-#tools .trk span{margin-left:auto;color:var(--dim);font-size:13px}
-#tools .trk[aria-pressed=true] span{color:inherit}
 .seedrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
 .seedrow label{font-size:13px;color:var(--dim);min-width:3.4em}
 .seedrow input[type=range]{width:100%}
@@ -114,10 +105,6 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <div class="seed" id="seedInfo"></div>
   <div class="seedrow"><label for="bpmIn">BPM</label><input id="bpmIn" type="range" min="60" max="180" step="1" aria-label="Tempo in BPM"><span id="bpmVal" class="val"></span></div>
   <button id="bBpmReset" hidden>Back to the seed's tempo</button>
-  <div class="ttl sub">Tracks</div>
-  <button class="trk" data-trk="enemy" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy <span>Brian Foye + the alright bros.</span></button>
-  <button class="trk" data-trk="nation" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Watch the Nation <span>Du Rock</span></button>
-  <button class="trk" data-trk="eastern" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Easternization <span>Deskhop</span></button>
   <div class="ttl sub">Sound</div>
   <div class="seedrow" title="Double-click to reset. Left is low-pass, right is high-pass."><label for="fxFilter">Filter</label><input id="fxFilter" type="range" min="-100" max="100" step="1" value="0"><span id="fxFilterVal" class="val">off</span></div>
   <div class="seedrow desk"><label for="fxEcho">Echo</label><input id="fxEcho" type="range" min="0" max="100" step="1" value="0"><span id="fxEchoVal" class="val">0</span></div>
@@ -145,7 +132,6 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
     <li>F goes full screen. [ and ] sweep the filter.</li>
-    <li>Tracks: Enemy is by Brian Foye + the alright bros., Watch the Nation is my old band, Du Rock, and Easternization is by Deskhop.</li>
   </ul>
 </aside>
 
@@ -479,9 +465,6 @@ function applyInterval(){
 const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
-  enemy:{file:'audio/enemy.mp3',title:'Enemy',artist:'Brian Foye + the alright bros.'},
-  nation:{file:'audio/watch-the-nation.mp3',title:'Watch the Nation',artist:'Du Rock'},
-  eastern:{file:'audio/easternization.mp3',title:'Easternization',artist:'Deskhop',link:'https://soundcloud.com/deskhop',linkText:'Deskhop on SoundCloud'},
   groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud',unlisted:true}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
