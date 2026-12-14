@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>benetelrae — contours</title>
-<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Visitors can also load a LandXML TIN surface, such as a grading plan, and play real ground. Glowing spectrum, acid, survey-paper and black-and-grey mono contour styles; resembles a music visualizer crossed with a topo map and a step sequencer. It also has featured tracks to play, including Groove On by ADK.">
+<meta name="claude:search" content="An interactive audio-reactive art piece and terrain sequencer: a full-screen topographic map where a sweeping playhead plays notes wherever it crosses thick contour lines, with higher ground giving higher pitch. Visitors raise or cut the ground like a grading tool, roll new terrain seeds, or load their own track. Visitors can also load a LandXML TIN surface, such as a grading plan, and play real ground. Glowing spectrum, acid, survey-paper and black-and-grey mono contour styles; resembles a music visualizer crossed with a topo map and a step sequencer. It also has featured tracks to play, including Groove On by KORE.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap">
 <style>
@@ -55,9 +55,9 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     </div>
     <div class="feat"><span>Or start with a track:</span>
       <button data-trk="enemy"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy · benetelrae</button>
-      <button data-trk="groove"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On · ADK</button>
+      <button data-trk="groove"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On · KORE</button>
     </div>
-    <p class="credit-line">Groove On is by my buddy ADK. <a href="https://soundcloud.com/kpm815" target="_blank" rel="noopener">Go follow him on SoundCloud ↗</a></p>
+    <p class="credit-line">Groove On is by my buddy KORE. <a href="https://soundcloud.com/kpm815" target="_blank" rel="noopener">Go follow him on SoundCloud ↗</a></p>
     <p id="err"></p>
   </div>
 </div>
@@ -118,8 +118,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <button id="bBpmReset" hidden>Back to the seed's tempo</button>
   <div class="ttl sub">Tracks</div>
   <button class="trk" data-trk="enemy" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy <span>benetelrae</span></button>
-  <button class="trk" data-trk="groove" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On (Mix 2) <span>ADK</span></button>
-  <a class="credit" href="https://soundcloud.com/kpm815" target="_blank" rel="noopener">Groove On is by ADK. Follow him on SoundCloud ↗</a>
+  <button class="trk" data-trk="groove" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On (Mix 2) <span>KORE</span></button>
+  <a class="credit" href="https://soundcloud.com/kpm815" target="_blank" rel="noopener">Groove On is by KORE. Follow him on SoundCloud ↗</a>
   <div class="ttl sub">Sound</div>
   <div class="seedrow" title="Double-click to reset. Left is low-pass, right is high-pass."><label for="fxFilter">Filter</label><input id="fxFilter" type="range" min="-100" max="100" step="1" value="0"><span id="fxFilterVal" class="val">off</span></div>
   <div class="seedrow desk"><label for="fxEcho">Echo</label><input id="fxEcho" type="range" min="0" max="100" step="1" value="0"><span id="fxEchoVal" class="val">0</span></div>
@@ -147,7 +147,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
     <li>F goes full screen. [ and ] sweep the filter.</li>
-    <li>Tracks: Enemy is mine, Groove On is by ADK.</li>
+    <li>Tracks: Enemy is mine, Groove On is by KORE.</li>
   </ul>
 </aside>
 
@@ -474,7 +474,7 @@ const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_Al
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
   enemy:{file:'audio/enemy.mp3',title:'Enemy',artist:'benetelrae'},
-  groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'ADK',link:'https://soundcloud.com/kpm815',linkText:'ADK on SoundCloud'}
+  groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud'}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
