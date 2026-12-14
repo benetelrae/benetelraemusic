@@ -41,6 +41,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #start .row{display:flex;flex-wrap:wrap;gap:10px}
 #err{color:var(--acc)}
 #start a,#tools a{color:var(--acc)}
+.feat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;color:var(--dim);font-size:14px}
 </style>
 <div id="start">
   <div class="card">
@@ -50,6 +51,9 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
       <button class="primary" id="goSynth">Play the terrain</button>
       <label class="btn" for="file">Load a track</label>
       <button id="goSilent">Just draw</button>
+    </div>
+    <div class="feat"><span>Or start with a track:</span>
+      <button data-trk="groove"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On · KORE</button>
     </div>
     <p id="err"></p>
   </div>
@@ -78,6 +82,9 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #tools .sub{padding-top:10px;border-top:1px solid var(--edge)}
 #tools .two .btn{justify-content:center;padding:0 8px}
 #tools select{width:100%}
+#tools .trk{width:100%;justify-content:flex-start}
+#tools .trk span{margin-left:auto;color:var(--dim);font-size:13px}
+#tools .trk[aria-pressed=true] span{color:inherit}
 #demoPick{padding:0 8px}
 #bSeedTerrain{justify-content:center}
 .val{font-size:13px;color:var(--ink);min-width:3.5em;font-variant-numeric:tabular-nums}
@@ -105,6 +112,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <div class="seed" id="seedInfo"></div>
   <div class="seedrow"><label for="bpmIn">BPM</label><input id="bpmIn" type="range" min="60" max="180" step="1" aria-label="Tempo in BPM"><span id="bpmVal" class="val"></span></div>
   <button id="bBpmReset" hidden>Back to the seed's tempo</button>
+  <div class="ttl sub">Tracks</div>
+  <button class="trk" data-trk="groove" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On (Mix 2) <span>KORE</span></button>
   <div class="ttl sub">Sound</div>
   <div class="seedrow" title="Double-click to reset. Left is low-pass, right is high-pass."><label for="fxFilter">Filter</label><input id="fxFilter" type="range" min="-100" max="100" step="1" value="0"><span id="fxFilterVal" class="val">off</span></div>
   <div class="seedrow desk"><label for="fxEcho">Echo</label><input id="fxEcho" type="range" min="0" max="100" step="1" value="0"><span id="fxEchoVal" class="val">0</span></div>
@@ -465,6 +474,7 @@ function applyInterval(){
 const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
+  groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud'}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
