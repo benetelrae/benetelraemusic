@@ -465,7 +465,6 @@ function applyInterval(){
 const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
-  groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud',unlisted:true}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
