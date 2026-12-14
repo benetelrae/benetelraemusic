@@ -345,9 +345,11 @@ if(gl){
 }
 
 /* ---------- state ---------- */
-let scale=Math.min(window.devicePixelRatio||1,1.5),W=0,H=0;
-function resize(){W=Math.round(innerWidth*scale);H=Math.round(innerHeight*scale);cv.width=W;cv.height=H;if(gl)gl.viewport(0,0,W,H);}
-addEventListener('resize',resize);resize();
+const MAXPX=2.1e6;
+const pickCap=()=>Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(MAXPX/Math.max(1,innerWidth*innerHeight)));
+let scaleCap=pickCap(),scale=scaleCap,W=0,H=0;
+function resize(){W=Math.max(1,Math.round(innerWidth*scale));H=Math.max(1,Math.round(innerHeight*scale));cv.width=W;cv.height=H;if(gl)gl.viewport(0,0,W,H);}
+addEventListener('resize',()=>{scaleCap=pickCap();scale=Math.min(scale,scaleCap);if(scale<scaleCap*.5)scale=scaleCap*.5;resize();});resize();
 
 const B=new Float32Array(8).fill(.12);
 const mounds=[];const Mbuf=new Float32Array(256);const Hbuf=new Float32Array(64);
@@ -977,11 +979,13 @@ function bands(t){
 }
 
 /* ---------- loop ---------- */
-let prev=performance.now(),ema=16;
+let prev=performance.now(),ema=16,fastFor=0;
 function frame(now){
   const dt=Math.min(.1,(now-prev)/1000);prev=now;T+=dt*ts;
   ema=ema*.95+dt*1000*.05;
-  if(ema>28&&scale>.55){scale*=.8;resize();ema=16;}
+  if(ema>24&&scale>.25){scale*=.82;resize();ema=16;fastFor=0;}
+  else if(ema<18.5&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>3){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
+  else fastFor=0;
   bands(now/1000);
   if(gl&&pr){
     Mbuf.fill(0);mounds.forEach((m,i)=>{Mbuf[i*4]=m.x;Mbuf[i*4+1]=m.y;Mbuf[i*4+2]=m.r;Mbuf[i*4+3]=m.a;});
