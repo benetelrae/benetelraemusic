@@ -56,6 +56,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <div class="feat"><span>Or start with a track:</span>
       <button data-trk="enemy"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy · benetelrae</button>
       <button data-trk="nation"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Watch the Nation · Du Rock</button>
+      <button data-trk="eastern"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Easternization · Deskhop</button>
     </div>
     <p id="err"></p>
   </div>
@@ -118,6 +119,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <div class="ttl sub">Tracks</div>
   <button class="trk" data-trk="enemy" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Enemy <span>benetelrae</span></button>
   <button class="trk" data-trk="nation" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Watch the Nation <span>Du Rock</span></button>
+  <button class="trk" data-trk="eastern" aria-pressed="false"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Easternization <span>Deskhop</span></button>
   <div class="ttl sub">Sound</div>
   <div class="seedrow" title="Double-click to reset. Left is low-pass, right is high-pass."><label for="fxFilter">Filter</label><input id="fxFilter" type="range" min="-100" max="100" step="1" value="0"><span id="fxFilterVal" class="val">off</span></div>
   <div class="seedrow desk"><label for="fxEcho">Echo</label><input id="fxEcho" type="range" min="0" max="100" step="1" value="0"><span id="fxEchoVal" class="val">0</span></div>
@@ -145,7 +147,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
     <li>F goes full screen. [ and ] sweep the filter.</li>
-    <li>Tracks: Enemy is mine, and Watch the Nation is my old band, Du Rock.</li>
+    <li>Tracks: Enemy is mine, Watch the Nation is my old band, Du Rock, and Easternization is by Deskhop.</li>
   </ul>
 </aside>
 
@@ -195,8 +197,11 @@ body.dragging #dropHint{display:grid}
 <div id="np" aria-live="polite"><div class="t" id="npT"></div><div class="a" id="npA"></div><div class="c" id="npC"></div></div>
 <style>
 header,#tools,#bar{transition:opacity .5s}
-body.show header,body.show #tools,body.show #bar{opacity:0;pointer-events:none}
-body.show.peek header,body.show.peek #tools,body.show.peek #bar{opacity:1;pointer-events:auto}
+body.show header,body.show #tools,body.show #bar{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+body.show #tools,body.show #bar,body.show #np{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.show #np{background:rgba(0,0,0,.55)}
+body.show.survey #np{background:rgba(246,241,229,.8)}
+body.show.peek header,body.show.peek #tools,body.show.peek #bar{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .5s}
 body.show:not(.peek) canvas{cursor:none}
 #np{position:fixed;left:clamp(16px,4vw,48px);bottom:clamp(24px,6vh,64px);max-width:min(78vw,900px);padding:16px 22px;border-radius:16px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:0;transform:translateY(14px);transition:opacity 1.2s,transform 1.2s,bottom .5s}
 #np.on{opacity:1;transform:none}
@@ -475,6 +480,7 @@ let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
   enemy:{file:'audio/enemy.mp3',title:'Enemy',artist:'benetelrae'},
   nation:{file:'audio/watch-the-nation.mp3',title:'Watch the Nation',artist:'Du Rock'},
+  eastern:{file:'audio/easternization.mp3',title:'Easternization',artist:'Deskhop'},
   groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud',unlisted:true}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
