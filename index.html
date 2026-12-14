@@ -472,7 +472,8 @@ const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_Al
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
   enemy:{file:'audio/enemy.mp3',title:'Enemy',artist:'benetelrae'},
-  nation:{file:'audio/watch-the-nation.mp3',title:'Watch the Nation',artist:'Du Rock'}
+  nation:{file:'audio/watch-the-nation.mp3',title:'Watch the Nation',artist:'Du Rock'},
+  groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud',unlisted:true}
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
@@ -917,8 +918,16 @@ $('bCopy').addEventListener('click',async()=>{
 if(startHash&&startHash.demo&&DEMOS[startHash.demo])loadDemo(startHash.demo,startHash.idx);
 document.querySelectorAll('[data-trk]').forEach(b=>b.addEventListener('click',()=>playTrack(b.dataset.trk)));
 if(startHash&&startHash.trk&&TRACKS[startHash.trk]){
-  const b=document.querySelector('.feat [data-trk="'+startHash.trk+'"]');
-  if(b){$('goSynth').classList.remove('primary');b.classList.add('primary');b.parentNode.parentNode.querySelector('.row').prepend(b);}
+  const t=TRACKS[startHash.trk],row=document.querySelector('#start .row');
+  let b=document.querySelector('.feat [data-trk="'+startHash.trk+'"]');
+  if(!b){
+    b=document.createElement('button');b.dataset.trk=startHash.trk;b.textContent='▶ '+t.title+' · '+t.artist;
+    b.addEventListener('click',()=>playTrack(startHash.trk));
+    if(t.link){const p=document.createElement('p');p.className='credit-line';p.append(t.title+' is by '+t.artist+'. ');
+      const a=document.createElement('a');a.href=t.link;a.target='_blank';a.rel='noopener';a.textContent='Follow on SoundCloud ↗';p.append(a);
+      document.querySelector('#start .card').insertBefore(p,$('err'));}
+  }
+  $('goSynth').classList.remove('primary');b.classList.add('primary');row.prepend(b);
 }
 $('surfPick').addEventListener('change',e=>useSurface(+e.target.value));
 $('bSeedTerrain').addEventListener('click',clearSurface);
