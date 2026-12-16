@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 11</span></header>
+<header>benetelrae<span>contours · study 12</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -141,10 +141,13 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
       <option value="parcel">Parcel 3A existing ground</option>
       <option value="ridge">Ridge and valley EG</option>
       <option value="town">Town EG + First Street</option>
+      <option value="flat">Flat site (blank)</option>
+      <option value="slope">2% slope</option>
+      <option value="swale">Swale</option>
     </select>
   </div>
   <select id="surfPick" aria-label="Surface" hidden></select>
-  <button id="bSeedTerrain" hidden>Back to seed terrain</button>
+  <button id="bSeedTerrain" hidden>Back to patterns and terrain</button>
   <div id="surfInfo" class="seed" aria-live="polite"></div>
   <ul class="legend">
     <li><b>The sweeping line plays the map.</b></li>
@@ -313,7 +316,7 @@ float height(vec2 p){
   }
   float amp=SG.x>.5?.06:.14;
   for(int i=0;i<4;i++){vec4 u=PU[i];if(u.z<0.||u.z>1.6)continue;float d=length(p-u.xy)-u.z*1.1;float w=.05+u.z*.05;h+=u.w*RE*amp*exp(-d*d/(w*w))*(1.-u.z/1.6);}
-  for(int i=0;i<64;i++){if(i>=MN)break;vec4 m=M[i];vec2 d=p-m.xy;h+=m.w*(1.+bass*.4)*exp(-dot(d,d)/(m.z*m.z));}
+  for(int i=0;i<64;i++){if(i>=MN)break;vec4 m=M[i];vec2 d=p-m.xy;h+=m.w*(26./N)*(1.+bass*.4)*exp(-dot(d,d)/(m.z*m.z));}
   return h;
 }
 vec3 pal(float t){
@@ -331,7 +334,7 @@ void main(){
   float minor=(1.-smoothstep(.4,1.4,dm))*(1.-smoothstep(.35,.7,fw));
   float li=lv/5.;float fwi=max(fwidth(li),1e-4);
   float dM=abs(fract(li-.5)-.5)/fwi;
-  float major=1.-smoothstep(.9,2.2,dM);
+  float major=(1.-smoothstep(.9,2.2,dM))*(1.-smoothstep(.3,.6,fwi));
   float band=floor(lv)/N;
   float bass=B[0]+B[1]*.5;
   float eq=1.+RE*1.2*B[int(fract(h)*7.999)];
@@ -490,7 +493,7 @@ function heightAt(x,y){
   }
   const amp=surface?.06:.14,now=performance.now()/1000;
   for(const u of pulses){const a=now-u.t;if(a<0||a>1.6)continue;const d=Math.hypot(x-u.x,y-u.y)-a*1.1,w=.05+a*.05;h+=u.s*react*amp*Math.exp(-d*d/(w*w))*(1-a/1.6);}
-  for(const m of mounds){const dx=x-m.x,dy=y-m.y;h+=m.a*(1+bass*.4)*Math.exp(-(dx*dx+dy*dy)/(m.r*m.r));}
+  {const ms=26/N;for(const m of mounds){const dx=x-m.x,dy=y-m.y;h+=m.a*ms*(1+bass*.4)*Math.exp(-(dx*dx+dy*dy)/(m.r*m.r));}}
   return h;
 }
 
@@ -563,6 +566,16 @@ function applyInterval(){
   s.zbase=Math.floor(s.zmin/big)*big-iv*.002;s.relief=Math.max(iv,s.zmax-s.zbase);N=s.relief/iv;
   $('nVal').textContent=fmtNum(iv)+(surfUnit?' '+surfUnit:'');
 }
+const SYNTH={
+  flat:{name:'Flat site',f:(x,y)=>100},
+  slope:{name:'2% slope',f:(x,y)=>100+.02*x},
+  swale:{name:'Swale',f:(x,y)=>100+.01*x+.00025*(y-200)**2}
+};
+function synthSurface(key){
+  const sd=SYNTH[key],gw=360,gh=240,grid=new Float32Array(gw*gh);let zmin=Infinity,zmax=-Infinity;
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const z=sd.f(i/(gw-1)*600,j/(gh-1)*400);grid[j*gw+i]=z;if(z<zmin)zmin=z;if(z>zmax)zmax=z;}
+  return{name:sd.name,grid,gw,gh,x0:0,y0:0,x1:600,y1:400,zmin,zmax,nPts:0,nTri:0,zbase:zmin,relief:Math.max(1e-3,zmax-zmin),synth:true};
+}
 const DEMOS={grading:'demo-site.xml',parcel:'BE_Parcel3A_XGRND.xml',ridge:'BE_AlignSuper_Existing.xml',town:'BE_Intro_Surfaces.xml'};
 let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
@@ -572,21 +585,22 @@ function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
 function parseHash(){const m=/^#seed-(\d{1,6})(?:-(?!bpm|trk)([a-z]+)(\d?))?(?:-bpm(\d{2,3}))?(?:-trk([a-z]+))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0,bpm:m[4]?Math.min(180,Math.max(60,+m[4])):null,trk:m[5]||null}:null;}
 async function loadDemo(key,idx=0){
+  if(SYNTH[key]){surfList=[];surfUnit='ft';$('surfPick').hidden=true;curDemo=key;curIdx=0;applySurface(synthSurface(key));return;}
   const opt=[...$('demoPick').options].find(o=>o.value===key),lbl=opt?opt.textContent:key;
   $('surfInfo').textContent='Loading '+lbl+'…';
   try{const r=await fetch('demo/'+DEMOS[key]);if(!r.ok)throw 0;await loadSurfaceText(await r.text(),lbl,idx,key);}
   catch(_){$('surfInfo').textContent='Couldn’t load '+lbl+' here.';}
 }
-function useSurface(k){
-  curIdx=k;
-  surface=rasterize(surfList[k]);
-  const rel=surface.zmax-surface.zmin;
+function useSurface(k){curIdx=k;applySurface(rasterize(surfList[k]));}
+function applySurface(sf){
+  surface=sf;
+  const rel=Math.max(surface.synth?12:2,surface.zmax-surface.zmin);
   let best=0;INTERVALS.forEach((v,i)=>{if(Math.abs(Math.log(rel/v/25))<Math.abs(Math.log(rel/INTERVALS[best]/25)))best=i;});
   ivIdx=best;mounds.length=0;
   if(gl){gl.bindTexture(gl.TEXTURE_2D,stex);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,surface.gw,surface.gh,0,gl.RED,gl.FLOAT,surface.grid);}
   const r=$('nRange');r.min=0;r.max=INTERVALS.length-1;r.step=1;r.value=ivIdx;$('nLbl').textContent='Interval';
   applyInterval();
-  $('surfInfo').textContent=surface.name+' · '+surface.nPts.toLocaleString()+' pts · '+surface.nTri.toLocaleString()+' triangles · '+fmtNum(rel)+(surfUnit?' '+surfUnit:'')+' of relief';
+  $('surfInfo').textContent=surface.synth?surface.name+' · 600 × 400 ft · start grading':surface.name+' · '+surface.nPts.toLocaleString()+' pts · '+surface.nTri.toLocaleString()+' triangles · '+fmtNum(surface.zmax-surface.zmin)+(surfUnit?' '+surfUnit:'')+' of relief';
   $('bSeedTerrain').hidden=false;
   writeHash();if(started)measureUI();
 }
@@ -663,7 +677,7 @@ addEventListener('hashchange',()=>{
   const h=parseHash();if(!h)return;
   if(h.seed!==seed)reseed(h.seed);
   if((h.bpm||null)!==bpmOv)setBpm(h.bpm,false);
-  if(h.demo&&DEMOS[h.demo]){if(h.demo!==curDemo||h.idx!==curIdx)loadDemo(h.demo,h.idx);}
+  if(h.demo&&(DEMOS[h.demo]||SYNTH[h.demo])){if(h.demo!==curDemo||h.idx!==curIdx)loadDemo(h.demo,h.idx);}
   else if(curDemo)clearSurface();
 });
 const newSeed=()=>reseed(9+Math.floor(Math.random()*9991));
@@ -672,11 +686,11 @@ const newSeed=()=>reseed(9+Math.floor(Math.random()*9991));
 function toP(e){const r=cv.getBoundingClientRect();const m=Math.min(r.width,r.height);
   return{x:((e.clientX-r.left)-r.width/2)/m*2,y:(r.height/2-(e.clientY-r.top))/m*2};}
 function addMound(p,s){
-  const a=.11*s;
+  const a=.14*s;
   if(mounds.length<64){mounds.push({x:p.x,y:p.y,r:brush,a});return;}
   let best=mounds[0],bd=1e9;
   for(const m of mounds){const d=(m.x-p.x)**2+(m.y-p.y)**2;if(d<bd){bd=d;best=m;}}
-  best.a=Math.max(-1.2,Math.min(1.2,best.a+a*.7));best.r=Math.min(.6,Math.max(best.r,brush)*1.02);
+  best.a=Math.max(-2.5,Math.min(2.5,best.a+a*.7));best.r=Math.min(.6,Math.max(best.r,brush)*1.02);
 }
 let drag=null,last=null;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -772,7 +786,7 @@ function makeTerrainSynth(){
     const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.4);
     o.connect(f);f.connect(g);g.connect(bus);g.connect(dl);o.start(t);o.stop(t+.45);}
   function pluck(t,lv,yN){
-    const d=((lv%(2*L))+2*L)%(2*L);
+    const d=Math.max(0,Math.min(3*L-1,lv));
     const soft=wd.pluckWave==='square'||wd.pluckWave==='sawtooth'?.7:1;
     if(chords){[0,2,4].forEach(j=>voice(t,wd.base+semiOf(d+j),yN,.075*soft));}
     else voice(t,wd.base+semiOf(d),yN,.15*soft);
@@ -786,13 +800,13 @@ function makeTerrainSynth(){
     if(wd.drum.clap.includes(s16i))clap(tt);
     const mm=Math.min(W,H),ax=W/mm,ay=H/mm;
     const x=-ax+(sw+.5)/STEPS*2*ax;
-    const notes=[];let minorX=0;
+    const notes=[];let minorX=0,lvSum=0,lvN=0;
     const fit=surface?surfFit():[0,-ay*.9,0,1.8*ay];
     for(let l=0;l<LANES;l++){
       const fr=(l+.5)/LANES,y=fit[1]+fr*fit[3];
       const h=heightAt(x,y);
       if(Number.isNaN(h)){prevMin[l]=prevMaj[l]=null;continue;}
-      const lMin=Math.floor(h*N),lMaj=Math.floor(h*N/5);
+      const lMin=Math.floor(h*N),lMaj=Math.floor(h*N/5);lvSum+=lMaj;lvN++;
       if(sw>0&&prevMaj[l]!==null){
         minorX+=Math.min(6,Math.abs(lMin-prevMin[l]));
         if(lMaj!==prevMaj[l])notes.push({x,y,lv:Math.max(lMaj,prevMaj[l]),yN:fr});
@@ -800,7 +814,8 @@ function makeTerrainSynth(){
       prevMin[l]=lMin;prevMaj[l]=lMaj;
     }
     const cap=chords?2:3;
-    while(notes.length>cap)notes.splice(Math.floor(Math.random()*notes.length),1);
+    notes.sort((a,b)=>b.lv-a.lv);notes.length=Math.min(notes.length,cap);
+    if(lvN)pf.frequency.setTargetAtTime(350+Math.min(1,Math.max(0,lvSum/lvN/12))*2600,t,.25);
     for(const n of notes){pluck(tt,n.lv,n.yN);hits.push({x:n.x,y:n.y,t:tt,lv:n.lv});}
     if(minorX>0)hat(tt,Math.min(.16,.012*minorX));
     while(hits.length>16)hits.shift();
@@ -1017,8 +1032,8 @@ try{if(localStorage.getItem('contoursMin'))setMin(true);}catch(_){}
 addEventListener('resize',()=>{if(started)measureUI();});
 $('bpmIn').addEventListener('input',e=>setBpm(+e.target.value));
 $('bBpmReset').addEventListener('click',()=>setBpm(null));
-$('patPick').addEventListener('change',e=>{const v=+e.target.value;if(v>=1&&v<=8)reseed(v);else if(GM)newSeed();});
-$('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&DEMOS[k])loadDemo(k);});
+$('patPick').addEventListener('change',e=>{const v=+e.target.value;if(surface)clearSurface();if(v>=1&&v<=8)reseed(v);else if(GM)newSeed();});
+$('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&(DEMOS[k]||SYNTH[k]))loadDemo(k);});
 $('seedIn').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=999999){if(v!==seed)reseed(v);}else e.target.value=seed;});
 $('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
 $('bCopy').addEventListener('click',async()=>{
@@ -1026,7 +1041,7 @@ $('bCopy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(url);b.textContent='Copied';}catch(_){b.textContent='Copy failed';}
   setTimeout(()=>{b.textContent='Copy link';},1600);
 });
-if(startHash&&startHash.demo&&DEMOS[startHash.demo])loadDemo(startHash.demo,startHash.idx);
+if(startHash&&startHash.demo&&(DEMOS[startHash.demo]||SYNTH[startHash.demo]))loadDemo(startHash.demo,startHash.idx);
 document.querySelectorAll('[data-trk]').forEach(b=>b.addEventListener('click',()=>playTrack(b.dataset.trk)));
 if(startHash&&startHash.trk&&TRACKS[startHash.trk]){
   const t=TRACKS[startHash.trk],row=document.querySelector('#start .row');
@@ -1100,6 +1115,11 @@ function frame(now){
   else if(ema<18.5&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>3){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
   else fastFor=0;
   bands(now/1000);
+  if(drag&&last){
+    let best=null,bd=(brush*.6)**2;
+    for(const m of mounds){const d=(m.x-last.x)**2+(m.y-last.y)**2;if(d<bd){bd=d;best=m;}}
+    if(best)best.a=Math.max(-2.5,Math.min(2.5,best.a+drag.s*dt*.7));
+  }
   if(gl&&pr){
     Mbuf.fill(0);mounds.forEach((m,i)=>{Mbuf[i*4]=m.x;Mbuf[i*4+1]=m.y;Mbuf[i*4+2]=m.r;Mbuf[i*4+3]=m.a;});
     Hbuf.fill(0);for(let i=0;i<16;i++)Hbuf[i*4+2]=-1;
