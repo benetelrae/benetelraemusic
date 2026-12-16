@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 10</span></header>
+<header>benetelrae<span>contours · study 11</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -49,11 +49,12 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <p>A line sweeps across the map and plays every thick contour it crosses: higher ground, higher notes; steeper ground, busier hats. Raise and cut the terrain to rewrite the tune.</p>
     <div class="row">
       <button class="primary" id="goSynth">Play the terrain</button>
-      <label class="btn" for="file">Load a track</label>
+      <label class="btn" for="lxFile">Upload LandXML</label>
       <button id="goSilent">Just draw</button>
     </div>
-    <div class="feat"><span>Or start with a track:</span>
+    <div class="feat"><span>Or play music:</span>
       <button data-trk="groove"><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 12.5 7 3 12.5z" fill="currentColor"/></svg> Groove On · KORE</button>
+      <label class="btn" for="file">Upload a track</label>
     </div>
     <p id="err"></p>
   </div>
@@ -119,6 +120,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <option value="5">Mandala (seed 5)</option>
     <option value="6">Yantra (seed 6)</option>
     <option value="7">Ripple tank (seed 7)</option>
+    <option value="8">Emanate (seed 8)</option>
   </select>
   <div class="seedrow"><label for="bpmIn">BPM</label><input id="bpmIn" type="range" min="60" max="180" step="1" aria-label="Tempo in BPM"><span id="bpmVal" class="val"></span></div>
   <button id="bBpmReset" hidden>Back to the seed's tempo</button>
@@ -151,7 +153,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
-    <li>Seeds 1 to 7 are geometry: flower of life, triangles, hexagram, spiral, mandala, yantra, ripples.</li>
+    <li>Seeds 1 to 8 are geometry: flower of life, triangles, hexagram, spiral, mandala, yantra, ripples, emanate.</li>
     <li>F goes full screen. [ and ] sweep the filter.</li>
   </ul>
 </aside>
@@ -282,6 +284,10 @@ float geo(vec2 p,float bass,float mid,float hi){
     d=min(d,abs(sdTri(q-vec2(0.,-.10),.62)));d=min(d,abs(sdTri(q-vec2(0.,.12),.42)));d=min(d,abs(sdTri(q-vec2(0.,-.28),.33)));d=min(d,abs(sdTri(q-vec2(0.,.30),.22)));
     d=min(d,abs(sdTri(vec2(0.,.10)-q,.66)));d=min(d,abs(sdTri(vec2(0.,-.14)-q,.48)));d=min(d,abs(sdTri(vec2(0.,.26)-q,.34)));d=min(d,abs(sdTri(vec2(0.,-.30)-q,.24)));d=min(d,abs(sdTri(vec2(0.,.02)-q,.12)));
     h=1.-d*2.;
+  }else if(GM==8){
+    float r=length(q),th=atan(q.y,q.x);
+    float sh=r*(1.+.12*sin(6.*th+DF*.4)+.06*(1.+bass*RE)*sin(3.*th-DF*.7));
+    h=-sh*1.8+DF*.1+bass*.08*RE;
   }else{
     vec2 s1=vec2(.55,0.),s2=rot2(s1,2.0943951),s3=rot2(s1,4.1887902);
     h=.5+(sin(22.*(1.+B[1]*.2*RE)*length(q-s1)-T*2.)+sin(22.*(1.+B[3]*.2*RE)*length(q-s2)-T*2.)+sin(22.*(1.+B[5]*.2*RE)*length(q-s3)-T*2.))/6.;
@@ -356,6 +362,7 @@ void main(){
     col+=lc*wave*(.12+.5*(minor+major));
   }
   if(FL>0.){float ln=clamp(major+wave*.8,0.,1.);col=mix(col,(P==2?vec3(.95,.92,.85):vec3(1.))*ln,FL);}
+  if(GM==8&&SG.x<.5){float rr=length(p),fd=1.-smoothstep(.3,1.4,rr);col*=fd*fd*(1.+bass*.15*RE);}
   vec3 fg=P==2?vec3(.3,.13,.04):vec3(1.);
   if(PH.y>0.){
     float dx=abs(p.x-PH.x)/px;
@@ -410,7 +417,7 @@ const B=new Float32Array(8).fill(.12);
 const mounds=[];const Mbuf=new Float32Array(256);const Hbuf=new Float32Array(64);
 const hits=[];
 let GM=0,drift=0,palS=0,motion=1;
-const PATTERNS=['','Flower of Life','Triangles','Hexagram','Golden spiral','Mandala','Yantra','Ripple tank'];
+const PATTERNS=['','Flower of Life','Triangles','Hexagram','Golden spiral','Mandala','Yantra','Ripple tank','Emanate'];
 const pulses=[],Pbuf=new Float32Array(16);let react=1,bassAvg=.2,lastPulse=0,slowE=1,flashT=-99,lastBandsT=0;
 let N=26,P=0,started=false,cutMode=false,brush=.2,T=0,Z=[0,0],seed=1;
 const hover={x:0,y:0,on:0};
@@ -458,6 +465,7 @@ function geoAt(x,y,bass,mid){
     for(const [oy,s] of [[.10,.66],[-.14,.48],[.26,.34],[-.30,.24],[.02,.12]])d=Math.min(d,Math.abs(sdTri(-qx,oy-qy,s)));
     return 1-d*2;
   }
+  if(GM===8){const r=L(qx,qy),th=Math.atan2(qy,qx),sh=r*(1+.12*Math.sin(6*th+drift*.4)+.06*(1+bass*react)*Math.sin(3*th-drift*.7));return -sh*1.8+drift*.1+bass*.08*react;}
   const s1=[.55,0],s2=rot2(.55,0,2.0943951),s3=rot2(.55,0,4.1887902);
   return .5+(Math.sin(22*(1+B[1]*.2*react)*L(qx-s1[0],qy-s1[1])-T*2)+Math.sin(22*(1+B[3]*.2*react)*L(qx-s2[0],qy-s2[1])-T*2)+Math.sin(22*(1+B[5]*.2*react)*L(qx-s3[0],qy-s3[1])-T*2))/6;
 }
@@ -630,7 +638,7 @@ function makeWorld(n){
 }
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
-  world=makeWorld(n);GM=n>=1&&n<=7?n:0;
+  world=makeWorld(n);GM=n>=1&&n<=8?n:0;
   const pk=$('patPick');if(pk)pk.value=String(GM);
   $('seedIn').value=n;bpmOv=null;
   showTempo();
@@ -658,7 +666,7 @@ addEventListener('hashchange',()=>{
   if(h.demo&&DEMOS[h.demo]){if(h.demo!==curDemo||h.idx!==curIdx)loadDemo(h.demo,h.idx);}
   else if(curDemo)clearSurface();
 });
-const newSeed=()=>reseed(8+Math.floor(Math.random()*9992));
+const newSeed=()=>reseed(9+Math.floor(Math.random()*9991));
 
 /* ---------- grading ---------- */
 function toP(e){const r=cv.getBoundingClientRect();const m=Math.min(r.width,r.height);
@@ -993,7 +1001,7 @@ $('file').addEventListener('change',e=>{playFile(e.target.files[0]);e.target.val
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging');});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(!f)return;if(/\.(xml|landxml)$/i.test(f.name)){if(!started){begin();setMode(null,'Silent');}loadSurfaceFile(f);}else playFile(f);});
-$('lxFile').addEventListener('change',e=>{loadSurfaceFile(e.target.files[0]);e.target.value='';});
+$('lxFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!started)startSynth();loadSurfaceFile(f);});
 $('bFull').addEventListener('click',toggleFull);
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&showMode)setShow(false);});
 for(const ev of ['mousemove','pointerdown','touchstart','wheel'])addEventListener(ev,()=>{if(showMode)peek();},{passive:true});
@@ -1009,7 +1017,7 @@ try{if(localStorage.getItem('contoursMin'))setMin(true);}catch(_){}
 addEventListener('resize',()=>{if(started)measureUI();});
 $('bpmIn').addEventListener('input',e=>setBpm(+e.target.value));
 $('bBpmReset').addEventListener('click',()=>setBpm(null));
-$('patPick').addEventListener('change',e=>{const v=+e.target.value;if(v>=1&&v<=7)reseed(v);else if(GM)newSeed();});
+$('patPick').addEventListener('change',e=>{const v=+e.target.value;if(v>=1&&v<=8)reseed(v);else if(GM)newSeed();});
 $('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&DEMOS[k])loadDemo(k);});
 $('seedIn').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=999999){if(v!==seed)reseed(v);}else e.target.value=seed;});
 $('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
