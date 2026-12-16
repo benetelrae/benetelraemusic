@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 09</span></header>
+<header>benetelrae<span>contours · study 10</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -129,6 +129,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <div class="seedrow desk"><label for="fxEcho">Echo</label><input id="fxEcho" type="range" min="0" max="100" step="1" value="0"><span id="fxEchoVal" class="val">0</span></div>
   <div class="seedrow desk"><label for="fxSpace">Space</label><input id="fxSpace" type="range" min="0" max="100" step="1" value="0"><span id="fxSpaceVal" class="val">0</span></div>
   <div class="seedrow desk" title="How hard the contours move with the music"><label for="react">React</label><input id="react" type="range" min="0" max="200" step="5" value="100"><span id="reactVal" class="val">100%</span></div>
+  <div class="seedrow desk" title="How fast the patterns drift, wiggle and change colour"><label for="motion">Motion</label><input id="motion" type="range" min="0" max="200" step="5" value="100"><span id="motionVal" class="val">100%</span></div>
   <div class="ttl sub">Surface</div>
   <div class="two">
     <label class="btn" for="lxFile" title="Load a LandXML TIN surface">LandXML</label>
@@ -238,7 +239,7 @@ precision highp float;
 out vec4 o;
 uniform vec2 R;uniform float T;uniform float B[8];uniform vec4 M[64];uniform int MN;uniform float N;uniform int P;
 uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
-uniform vec4 WA;uniform vec4 WB;uniform vec4 PU[4];uniform float RE;uniform float FL;uniform int GM;
+uniform vec4 WA;uniform vec4 WB;uniform vec4 PU[4];uniform float RE;uniform float FL;uniform int GM;uniform float DF;uniform float MO;uniform float PS;
 uniform sampler2D S;uniform vec4 SX;uniform vec4 SG;uniform vec2 SZ;
 float INS=1.;
 float hash(vec2 i){uvec2 q=uvec2(ivec2(i))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;return float(n)*(1./4294967295.);}
@@ -257,7 +258,8 @@ float tw(float x){return 1.-4.*abs(fract(x*.15915494)-.5);}
 vec2 rot2(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
 float sdTri(vec2 p,float r){const float k=1.7320508;p.x=abs(p.x)-r;p.y=p.y+r/k;if(p.x+k*p.y>0.)p=vec2(p.x-k*p.y,-k*p.x-p.y)/2.;p.x-=clamp(p.x,-2.*r,0.);return -length(p)*sign(p.y);}
 float geo(vec2 p,float bass,float mid,float hi){
-  vec2 q=rot2(p,T*.03+bass*.12*RE);float h=0.;
+  vec2 q=rot2(p,DF*.03+bass*.12*RE);float h=0.;
+  q+=vec2(sin(q.y*7.+T*1.7)+.5*sin(q.y*13.-T*2.3),cos(q.x*7.-T*1.3)+.5*cos(q.x*11.+T*1.9))*(.006+.014*mid*RE)*MO;
   if(GM==1){
     float r=.36*(1.+bass*.08*RE),d=abs(length(q)-3.*r);
     for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){if(abs(i+j)>2)continue;vec2 c=r*vec2(float(i)+float(j)*.5,float(j)*.8660254);d=min(d,abs(length(q-c)-r));}
@@ -292,7 +294,7 @@ float height(vec2 p){
   if(SG.x>.5){
     h=surf(p)*(1.+bass*.03*RE);
   }else if(GM>0){
-    h=geo(p,bass,mid,hi);
+    h=geo(p,bass,mid,hi)+DF*.05;
   }else{
     vec2 q=p*WA.x+Z;float tf=T*WB.z;
     vec2 w=vec2(fbm(q*1.2+tf*.04),fbm(q*1.2+vec2(5.2,1.3)-tf*.035));
@@ -326,28 +328,30 @@ void main(){
   float major=1.-smoothstep(.9,2.2,dM);
   float band=floor(lv)/N;
   float bass=B[0]+B[1]*.5;
-  float eq=1.+RE*1.2*B[int(clamp(h,0.,.999)*8.)];
+  float eq=1.+RE*1.2*B[int(fract(h)*7.999)];
   float wave=0.;
   for(int i=0;i<4;i++){vec4 u=PU[i];if(u.z<0.||u.z>1.6)continue;float d=abs(length(p-u.xy)-u.z*1.1);wave+=exp(-d*d/.0025)*(1.-u.z/1.6)*u.w;}
   wave*=RE;
   vec3 col;
+  float g=.5+.5*sin(p.x*.9+PS*2.1)*cos(p.y*.8-PS*1.4);
+  vec3 bgt=mix(pal(PS*.31+.5),pal(PS*.31+.85),g)*(.05+.05*bass*RE);
   if(INS<.5){
-    col=P==2?vec3(.86,.83,.76):P==3?vec3(0.):vec3(.012,.014,.026);
+    col=P==2?vec3(.86,.83,.76):P==3?vec3(.01+.02*g):.012+bgt*.6;
   }else if(P==2){
-    vec3 paper=vec3(.95,.92,.85)-vec3(0.,.04,.09)*clamp(band,0.,1.5);
+    vec3 paper=vec3(.95,.92,.85)-vec3(0.,.04,.09)*clamp(band,0.,1.5)+vec3(.02,.008,-.012)*(g-.5)*2.;
     vec3 ink=vec3(.58,.33,.17);
     col=mix(paper,ink,minor*.55);
     col=mix(col,ink*.7,major*.95);
     col=mix(col,vec3(.75,.2,.05),clamp(wave*.35*(minor+major),0.,.8));
   }else if(P==3){
-    col=vec3(clamp(band,0.,1.)*.07);
+    col=vec3(clamp(band,0.,1.)*.07+.012+.03*g);
     col=mix(col,vec3(.4*min(eq,1.8)),minor*.85);
     col=mix(col,vec3(min(.86*eq,1.)),major);
     col+=vec3(exp(-dM*.4)*.05*(1.+bass)+wave*.18*(minor+major));
   }else{
-    float k=band*.85+T*.015;
+    float k=band*.85+PS;
     vec3 lc=pal(k+bass*.15);
-    col=pal(k)*.07+lc*(minor*.6+major*1.1)*(.85+bass*.8)*eq;
+    col=bgt+pal(k)*.04+lc*(minor*.6+major*1.1)*(.85+bass*.8)*eq;
     col+=lc*exp(-dM*.35)*.12*(1.+bass)*eq;
     col+=lc*wave*(.12+.5*(minor+major));
   }
@@ -362,7 +366,7 @@ void main(){
     float d=length(p-hh.xy);float r=.012+hh.z*.11;float fade=1.-hh.z;
     float rg=(1.-smoothstep(.5,2.,abs(d-r)/px))*fade;
     float dt=(1.-smoothstep(.006,.02,d))*fade*fade;
-    vec3 hc=P==2?vec3(.75,.2,.05):P==3?vec3(.95):min(pal(hh.w*.11+T*.015)+.35,1.);
+    vec3 hc=P==2?vec3(.75,.2,.05):P==3?vec3(.95):min(pal(hh.w*.11+PS)+.35,1.);
     col=mix(col,hc,clamp(rg+dt,0.,1.));
   }
   vec2 dc=p-C.xy;float dl=length(dc);
@@ -388,7 +392,7 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','M','MN','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
   stex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
@@ -405,7 +409,7 @@ addEventListener('resize',()=>{scaleCap=pickCap();scale=Math.min(scale,scaleCap)
 const B=new Float32Array(8).fill(.12);
 const mounds=[];const Mbuf=new Float32Array(256);const Hbuf=new Float32Array(64);
 const hits=[];
-let GM=0;
+let GM=0,drift=0,palS=0,motion=1;
 const PATTERNS=['','Flower of Life','Triangles','Hexagram','Golden spiral','Mandala','Yantra','Ripple tank'];
 const pulses=[],Pbuf=new Float32Array(16);let react=1,bassAvg=.2,lastPulse=0,slowE=1,flashT=-99,lastBandsT=0;
 let N=26,P=0,started=false,cutMode=false,brush=.2,T=0,Z=[0,0],seed=1;
@@ -434,7 +438,8 @@ function surfAt(x,y){
 const rot2=(x,y,a)=>{const c=Math.cos(a),s=Math.sin(a);return[c*x-s*y,s*x+c*y];};
 function sdTri(x,y,r){const k=1.7320508;x=Math.abs(x)-r;y=y+r/k;if(x+k*y>0){const nx=(x-k*y)/2,ny=(-k*x-y)/2;x=nx;y=ny;}x-=Math.min(Math.max(x,-2*r),0);return -Math.hypot(x,y)*Math.sign(y);}
 function geoAt(x,y,bass,mid){
-  const [qx,qy]=rot2(x,y,T*.03+bass*.12*react),L=Math.hypot;
+  let [qx,qy]=rot2(x,y,drift*.03+bass*.12*react);const L=Math.hypot;
+  {const wa=(.006+.014*mid*react)*motion,wx=(Math.sin(qy*7+T*1.7)+.5*Math.sin(qy*13-T*2.3))*wa,wy=(Math.cos(qx*7-T*1.3)+.5*Math.cos(qx*11+T*1.9))*wa;qx+=wx;qy+=wy;}
   if(GM===1){
     const r=.36*(1+bass*.08*react);let d=Math.abs(L(qx,qy)-3*r);
     for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){if(Math.abs(i+j)>2)continue;const cx=r*(i+j*.5),cy=r*j*.8660254;d=Math.min(d,Math.abs(L(qx-cx,qy-cy)-r));}
@@ -463,7 +468,7 @@ function heightAt(x,y){
     h=surfAt(x,y);if(Number.isNaN(h))return NaN;
     h*=1+bass*.03*react;
   }else if(GM>0){
-    h=geoAt(x,y,bass,mid);
+    h=geoAt(x,y,bass,mid)+drift*.05;
   }else{
     const qx=x*world.freq+Z[0],qy=y*world.freq+Z[1],tf=T*world.flow;
     const wx=fbm(qx*1.2+tf*.04,qy*1.2+tf*.04),wy=fbm(qx*1.2+5.2-tf*.035,qy*1.2+1.3-tf*.035);
@@ -997,6 +1002,7 @@ $('fxFilter').addEventListener('input',e=>{fxv.filter=+e.target.value;applyFx();
 $('fxFilter').addEventListener('dblclick',e=>{e.target.value=0;fxv.filter=0;applyFx();});
 $('fxEcho').addEventListener('input',e=>{fxv.echo=+e.target.value;applyFx();});
 $('fxSpace').addEventListener('input',e=>{fxv.space=+e.target.value;applyFx();});
+$('motion').addEventListener('input',e=>{motion=+e.target.value/100;$('motionVal').textContent=e.target.value+'%';});
 $('react').addEventListener('input',e=>{react=+e.target.value/100;$('reactVal').textContent=e.target.value+'%';});
 $('bMin').addEventListener('click',()=>setMin(!$('tools').classList.contains('min')));
 try{if(localStorage.getItem('contoursMin'))setMin(true);}catch(_){}
@@ -1080,6 +1086,7 @@ function bands(t){
 let prev=performance.now(),ema=16,fastFor=0;
 function frame(now){
   const dt=Math.min(.1,(now-prev)/1000);prev=now;T+=dt*ts;
+  {let e=0;for(let i=0;i<8;i++)e+=B[i];e/=8;drift+=dt*ts*motion;palS+=dt*ts*motion*(.02+.22*e*react);}
   ema=ema*.95+dt*1000*.05;
   if(ema>24&&scale>.25){scale*=.82;resize();ema=16;fastFor=0;}
   else if(ema<18.5&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>3){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
@@ -1097,7 +1104,7 @@ function frame(now){
     gl.uniform4fv(U.M,Mbuf);gl.uniform1i(U.MN,mounds.length);
     gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
     gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
-    gl.uniform1i(U.GM,GM);gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
+    gl.uniform1i(U.GM,GM);gl.uniform1f(U.DF,drift);gl.uniform1f(U.MO,motion);gl.uniform1f(U.PS,palS);gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
     gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
     const nowS=performance.now()/1000;Pbuf.fill(0);for(let i=0;i<4;i++)Pbuf[i*4+2]=-1;
     pulses.forEach((u,i)=>{Pbuf[i*4]=u.x;Pbuf[i*4+1]=u.y;Pbuf[i*4+2]=nowS-u.t;Pbuf[i*4+3]=u.s;});
