@@ -31,7 +31,7 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 13</span></header>
+<header>benetelrae<span>contours · study 14</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -112,6 +112,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <div class="seedrow"><label for="seedIn">Seed</label><input id="seedIn" type="number" inputmode="numeric" min="1" max="999999" aria-label="Seed number"><button id="bCopy" title="Copy a link to this seed (and demo surface)">Copy link</button></div>
   <div class="seed" id="seedInfo"></div>
   <select id="patPick" aria-label="Pattern">
+    <option value="wf">Waveform (tracks)</option>
     <option value="0">Pattern: seed terrain</option>
     <option value="1">Flower of Life (seed 1)</option>
     <option value="2">Triangles (seed 2)</option>
@@ -156,6 +157,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
+    <li>Tracks paint a waveform landscape: bass along the middle, highs at the edges. Set BPM to the song's tempo and the sweeps line up.</li>
     <li>Seeds 1 to 8 are geometry: flower of life, triangles, hexagram, spiral, mandala, yantra, ripples, emanate.</li>
     <li>F goes full screen. [ and ] sweep the filter.</li>
   </ul>
@@ -242,7 +244,7 @@ in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FS=`#version 300 es
 precision highp float;
 out vec4 o;
-uniform vec2 R;uniform float T;uniform float B[8];uniform sampler2D GT;uniform float N;uniform int P;
+uniform vec2 R;uniform float T;uniform float B[8];uniform sampler2D GT;uniform sampler2D WFT;uniform float WF;uniform float N;uniform int P;
 uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
 uniform vec4 WA;uniform vec4 WB;uniform vec4 PU[4];uniform float RE;uniform float FL;uniform int GM;uniform float DF;uniform float MO;uniform float PS;
 uniform sampler2D S;uniform vec4 SX;uniform vec4 SG;uniform vec2 SZ;
@@ -302,6 +304,8 @@ float height(vec2 p){
   float r=length(p);float h;
   if(SG.x>.5){
     h=surf(p)*(1.+bass*.03*RE);
+  }else if(WF>.5){
+    vec2 a=R/min(R.x,R.y);h=texture(WFT,(p+a)/(2.*a)).r*1.15-.04;
   }else if(GM>0){
     h=geo(p,bass,mid,hi)+DF*.05;
   }else{
@@ -391,6 +395,7 @@ void main(){
 }`;
 
 const GG=320,grade=new Float32Array(GG*GG);let gradeDirty=false,gtex=null;
+const WFW=256,WFH=128,wf=new Float32Array(WFW*WFH),wcol=new Float32Array(WFH);let wfOn=false,wfDirty=false,wtex=null,wfLast=-1,wfT0=0;
 let U={},pr=null,stex=null;
 if(gl){
   const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);
@@ -403,7 +408,7 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','GT','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','GT','WFT','WF','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
   stex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
@@ -411,7 +416,11 @@ if(gl){
   gtex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gtex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,GG,GG,0,gl.RED,gl.FLOAT,grade);
-  gl.uniform1i(U.GT,1);gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(U.GT,1);
+  wtex=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,wtex);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,WFW,WFH,0,gl.RED,gl.FLOAT,wf);
+  gl.uniform1i(U.WFT,2);gl.activeTexture(gl.TEXTURE0);
 }
 
 /* ---------- state ---------- */
@@ -492,12 +501,43 @@ function geoAt(x,y,bass,mid){
   const s1=[.55,0],s2=rot2(.55,0,2.0943951),s3=rot2(.55,0,4.1887902);
   return .5+(Math.sin(22*(1+B[1]*.2*react)*L(qx-s1[0],qy-s1[1])-T*2)+Math.sin(22*(1+B[3]*.2*react)*L(qx-s2[0],qy-s2[1])-T*2)+Math.sin(22*(1+B[5]*.2*react)*L(qx-s3[0],qy-s3[1])-T*2))/6;
 }
+function wfAt(u,v){
+  const fx0=Math.max(0,Math.min(WFW-1,u*WFW-.5)),fy0=Math.max(0,Math.min(WFH-1,v*WFH-.5));
+  const i=Math.min(WFW-2,Math.floor(fx0)),j=Math.min(WFH-2,Math.floor(fy0)),fx=fx0-i,fy=fy0-j,k=j*WFW+i;
+  const a=wf[k],b=wf[k+1],c=wf[k+WFW],d=wf[k+WFW+1];
+  return (a+(b-a)*fx)+((c+(d-c)*fx)-(a+(b-a)*fx))*fy;
+}
+const wfPeriod=()=>60/curBpm()*16;
+function setWave(v){
+  wfOn=v;wf.fill(0);wfDirty=true;wfLast=-1;wfT0=performance.now()/1000;
+  const pk=$('patPick');if(pk)pk.value=v?'wf':String(GM);
+}
+function writeWave(now){
+  if(!wfOn||surface||!an||!mode||paused)return;
+  const c=Math.floor((((now-wfT0)/wfPeriod())%1)*WFW);
+  if(c===wfLast)return;
+  const hz=ac.sampleRate/2/data.length;
+  for(let r=0;r<WFH;r++){
+    const yN=Math.abs((r+.5)/WFH*2-1),f=35*Math.pow(16000/35,yN),bc=f/hz,w=Math.max(1,bc*.06);
+    let sum=0,n=0;for(let k=Math.max(1,Math.floor(bc-w));k<=Math.min(data.length-1,Math.ceil(bc+w));k++){sum+=data[k];n++;}
+    let v=n?sum/n/255:0;v=Math.max(0,(v-.15)/.85);wcol[r]=Math.pow(v,1.3)*(1-.35*yN);
+  }
+  for(let r=1;r<WFH-1;r++)wcol[r]=(wcol[r-1]+2*wcol[r]+wcol[r+1])/4;
+  let k=wfLast<0?(c+WFW-1)%WFW:wfLast,steps=0;
+  while(k!==c&&steps<WFW){
+    const prev=k;k=(k+1)%WFW;steps++;
+    for(let r=0;r<WFH;r++)wf[r*WFW+k]=wcol[r]*.7+wf[r*WFW+prev]*.3;
+  }
+  wfLast=c;wfDirty=true;
+}
 function heightAt(x,y){
   const bass=B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
   const r=Math.hypot(x,y);let h;
   if(surface){
     h=surfAt(x,y);if(Number.isNaN(h))return NaN;
     h*=1+bass*.03*react;
+  }else if(wfOn){
+    const mm=Math.min(W,H),ax=W/mm,ay=H/mm;h=wfAt((x+ax)/(2*ax),(y+ay)/(2*ay))*1.15-.04;
   }else if(GM>0){
     h=geoAt(x,y,bass,mid)+drift*.05;
   }else{
@@ -673,7 +713,7 @@ function makeWorld(n){
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
   world=makeWorld(n);GM=n>=1&&n<=8?n:0;
-  const pk=$('patPick');if(pk)pk.value=String(GM);
+  const pk=$('patPick');if(pk)pk.value=wfOn?'wf':String(GM);
   $('seedIn').value=n;bpmOv=null;
   showTempo();
   if(write)writeHash();
@@ -855,6 +895,7 @@ function syncPlay(){
 }
 function setMode(m,label){
   slowE=1;
+  if(m==='file'&&!wfOn)setWave(true);else if(m==='synth'&&wfOn)setWave(false);
   mode=m;modeLabel=label;paused=false;
   $('bSynth').setAttribute('aria-pressed',String(m==='synth'));$('bTrack').classList.toggle('on',m==='file');
   showCredit();
@@ -1046,7 +1087,7 @@ try{if(localStorage.getItem('contoursMin'))setMin(true);}catch(_){}
 addEventListener('resize',()=>{if(started)measureUI();});
 $('bpmIn').addEventListener('input',e=>setBpm(+e.target.value));
 $('bBpmReset').addEventListener('click',()=>setBpm(null));
-$('patPick').addEventListener('change',e=>{const v=+e.target.value;if(surface)clearSurface();if(v>=1&&v<=8)reseed(v);else if(GM)newSeed();});
+$('patPick').addEventListener('change',e=>{if(surface)clearSurface();if(e.target.value==='wf'){setWave(true);return;}if(wfOn)setWave(false);const v=+e.target.value;if(v>=1&&v<=8)reseed(v);else if(GM)newSeed();});
 $('demoPick').addEventListener('change',e=>{const k=e.target.value;e.target.value='';if(k&&(DEMOS[k]||SYNTH[k]))loadDemo(k);});
 $('seedIn').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(v>=1&&v<=999999){if(v!==seed)reseed(v);}else e.target.value=seed;});
 $('seedIn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
@@ -1129,20 +1170,24 @@ function frame(now){
   else if(ema<18.5&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>3){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
   else fastFor=0;
   bands(now/1000);
+  writeWave(now/1000);
   if(drag&&last)stamp(last.x,last.y,drag.s*dt*.7,brush);
   if(gl&&pr){
+    if(wfDirty){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,wtex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,WFW,WFH,gl.RED,gl.FLOAT,wf);gl.activeTexture(gl.TEXTURE0);wfDirty=false;}
     if(gradeDirty){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gtex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,GG,GG,gl.RED,gl.FLOAT,grade);gl.activeTexture(gl.TEXTURE0);gradeDirty=false;}
     Hbuf.fill(0);for(let i=0;i<16;i++)Hbuf[i*4+2]=-1;
     let ph=0,on=0;
     if(synth&&mode==='synth'){
       const mm=Math.min(W,H),ax=W/mm;ph=-ax+synth.phase()*2*ax;on=1;
       hits.forEach((h,i)=>{Hbuf[i*4]=h.x;Hbuf[i*4+1]=h.y;Hbuf[i*4+2]=(ac.currentTime-h.t)/.75;Hbuf[i*4+3]=h.lv;});
+    }else if(wfOn&&!surface&&mode){
+      const mm=Math.min(W,H),ax=W/mm;ph=-ax+(((now/1000-wfT0)/wfPeriod())%1)*2*ax;on=1;
     }
     gl.uniform2f(U.R,W,H);gl.uniform1f(U.T,T);gl.uniform1fv(U.B,B);
 
     gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
     gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
-    gl.uniform1i(U.GM,GM);gl.uniform1f(U.DF,drift);gl.uniform1f(U.MO,motion);gl.uniform1f(U.PS,palS);gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
+    gl.uniform1f(U.WF,wfOn&&!surface?1:0);gl.uniform1i(U.GM,GM);gl.uniform1f(U.DF,drift);gl.uniform1f(U.MO,motion);gl.uniform1f(U.PS,palS);gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
     gl.uniform2f(U.PH,ph,on);gl.uniform4fv(U.HH,Hbuf);
     const nowS=performance.now()/1000;Pbuf.fill(0);for(let i=0;i<4;i++)Pbuf[i*4+2]=-1;
     pulses.forEach((u,i)=>{Pbuf[i*4]=u.x;Pbuf[i*4+1]=u.y;Pbuf[i*4+2]=nowS-u.t;Pbuf[i*4+3]=u.s;});
