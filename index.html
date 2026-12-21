@@ -288,7 +288,9 @@ body.survey #sgrid select.ch.now{color:#f6f1e5}
 <div id="np" aria-live="polite"><div class="t" id="npT"></div><div class="a" id="npA"></div><div class="c" id="npC"></div></div>
 <style>
 header,#tools,#bar{transition:opacity .5s}
-body.show #songp{display:none!important}
+body.show #songp{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(6,8,16,.86)}
+body.show.mono #songp{background:rgba(0,0,0,.86)}
+body.show.survey #songp{background:rgba(246,241,229,.94)}
 body.show header,body.show #tools,body.show #bar{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 body.show #tools,body.show #bar,body.show #np{backdrop-filter:none;-webkit-backdrop-filter:none}
 body.show #np{background:rgba(0,0,0,.55)}
@@ -1270,7 +1272,7 @@ function npTick(now){
   if(mode&&!paused&&now>npNext){showNP(now);npNext=now+45;}
 }
 const npSoon=()=>{npNext=performance.now()/1000+1.2;};
-function peek(){document.body.classList.add('peek');clearTimeout(peekTimer);peekTimer=setTimeout(()=>{if(!overUI)document.body.classList.remove('peek');},2600);}
+function peek(){document.body.classList.add('peek');clearTimeout(peekTimer);peekTimer=setTimeout(()=>{if(!overUI&&$('songp').hidden)document.body.classList.remove('peek');},2600);}
 function setShow(v){
   showMode=v;document.body.classList.toggle('show',v);
   $('fullLbl').textContent=v?'Exit':'Full screen';
@@ -1431,8 +1433,10 @@ $('songLock').addEventListener('change',e=>{songLock=e.target.checked;});
 $('songShuf').addEventListener('click',()=>{const keep={len:song.len,root:song.root,mode:song.mode};song=makeSong(world,1+Math.floor(Math.random()*1e6));Object.assign(song,keep);const L=songScale().length;song.chords=song.chords.map(d=>wrapD(d,L));songChanged();});
 $('songReset').addEventListener('click',()=>{song=makeSong(world,seed);songEdited=false;showTempo();writeHash();renderSong();});
 function setSongPanel(v){
+  const was=!$('songp').hidden;if(was&&!v)overUI=false;
   $('songp').hidden=!v;$('bSong').setAttribute('aria-pressed',String(v));
   if(v){measureUI();renderSong();}
+  if(showMode&&v!==was)peek();
 }
 $('bSong').addEventListener('click',()=>setSongPanel($('songp').hidden));
 $('songClose').addEventListener('click',()=>setSongPanel(false));
