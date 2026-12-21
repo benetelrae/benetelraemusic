@@ -313,13 +313,15 @@ const cv=$('c');
 const gl=cv.getContext('webgl2',{antialias:false});
 if(!gl){$('err').textContent='This browser has no WebGL2, so the terrain can’t draw here.';}
 
+/* ints and samplers default to 16-bit / low precision in fragment shaders: phones honour that, desktops don't */
+const PREC='precision highp float;precision highp int;precision highp sampler2D;';
 const HASHGLSL=`uint mul32(uint a,uint b){uint al=a&0xFFFFu,ah=a>>16,bl=b&0xFFFFu,bh=b>>16;uint lo=al*bl;uint md=((ah*bl)&0xFFFFu)+((al*bh)&0xFFFFu)+(lo>>16);return ((md&0xFFFFu)<<16)|(lo&0xFFFFu);}
 uint i2u(int v){return v>=0?uint(v):(0xFFFFFFFFu-uint(-1-v));}
 float hashI(ivec2 c){uint n=mul32(mul32(i2u(c.x),1597334673u)^mul32(i2u(c.y),3812015801u),1597334673u);return (float(n>>16)*65536.+float(n&0xFFFFu))*(1./4294967295.);}`;
 const VS=`#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FS=`#version 300 es
-precision highp float;
+${PREC}
 out vec4 o;
 uniform vec2 R;uniform float T;uniform float B[8];uniform sampler2D GT;uniform sampler2D WFT;uniform float WF;uniform float N;uniform int P;
 uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16];
@@ -521,7 +523,8 @@ if(gl){
 function hashSelfTest(){
   const C=[[0,0],[1,0],[0,1],[17,5],[250,399],[4093,77],[-3,8],[-41,-7],[1200,3300],[65535,2],[77777,1],[5,123456],[399,401],[812,6],[-1,-1],[3000,3001]];
   const fs=`#version 300 es
-precision highp float;precision highp int;out vec4 o;uniform ivec2 TC[16];
+${PREC}
+out vec4 o;uniform ivec2 TC[16];
 ${HASHGLSL}
 void main(){int i=int(gl_FragCoord.x);float v=hashI(TC[i]);o=vec4(v,fract(v*255.),0.,1.);}`;
   const mk=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);return x;};
