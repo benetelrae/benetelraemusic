@@ -239,6 +239,9 @@ const cv=$('c');
 const gl=cv.getContext('webgl2',{antialias:false});
 if(!gl){$('err').textContent='This browser has no WebGL2, so the terrain can’t draw here.';}
 
+const HASHGLSL=`uint mul32(uint a,uint b){uint al=a&0xFFFFu,ah=a>>16,bl=b&0xFFFFu,bh=b>>16;uint lo=al*bl;uint md=((ah*bl)&0xFFFFu)+((al*bh)&0xFFFFu)+(lo>>16);return ((md&0xFFFFu)<<16)|(lo&0xFFFFu);}
+uint i2u(int v){return v>=0?uint(v):(0xFFFFFFFFu-uint(-1-v));}
+float hashI(ivec2 c){uint n=mul32(mul32(i2u(c.x),1597334673u)^mul32(i2u(c.y),3812015801u),1597334673u);return (float(n>>16)*65536.+float(n&0xFFFFu))*(1./4294967295.);}`;
 const VS=`#version 300 es
 in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FS=`#version 300 es
@@ -249,7 +252,9 @@ uniform vec4 C;uniform float K;uniform vec2 Z;uniform vec2 PH;uniform vec4 HH[16
 uniform vec4 WA;uniform vec4 WB;uniform vec4 PU[4];uniform float RE;uniform float FL;uniform int GM;uniform float DF;uniform float MO;uniform float PS;
 uniform sampler2D S;uniform vec4 SX;uniform vec4 SG;uniform vec2 SZ;
 float INS=1.;
-float hash(vec2 i){uvec2 q=uvec2(ivec2(i))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;return float(n)*(1./4294967295.);}
+uniform sampler2D HT;uniform int HF;
+${HASHGLSL}
+float hash(vec2 i){if(HF==1)return texelFetch(HT,ivec2(i)&255,0).r;return hashI(ivec2(i));}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.5,n=0.;for(int i=0;i<4;i++){s+=a*noise(p);n+=a;p=p*2.03+vec2(1.7,9.2);a*=WA.w;}return s/n;}
@@ -315,7 +320,8 @@ float height(vec2 p){
     vec2 w=vec2(fbm(q*1.2+tf*.04),fbm(q*1.2+vec2(5.2,1.3)-tf*.035));
     float h0=fbm(q*1.4+w*(WA.y+bass*1.2*RE));
     h=mix(h0,1.-abs(h0*2.-1.),WA.z)*.9;
-    h-=WB.x*dot(p,p)*.12;
+    vec2 pi=p;if(R.y>R.x)pi.y*=min(1.,1.78*R.x/R.y);
+    h-=WB.x*dot(pi,pi)*.12;
     h+=bass*.35*RE*exp(-r*r*1.2);
     h+=mid*.08*RE*sin(r*14.-T*3.);
     h+=hi*.025*RE*sin(p.x*38.+T*2.)*sin(p.y*41.-T*1.7);
@@ -396,6 +402,7 @@ void main(){
   o=vec4(col,1.);
 }`;
 
+let hashTab=null;
 const GG=320,grade=new Float32Array(GG*GG);let gradeDirty=false,gtex=null;
 const WFW=256,WFH=128,wf=new Float32Array(WFW*WFH),wcol=new Float32Array(WFH);let wfOn=false,wfDirty=false,wtex=null,wfLast=-1,wfPh=0,wfLT=0;
 let U={},pr=null,stex=null;
@@ -410,7 +417,7 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','GT','WFT','WF','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','GT','WFT','WF','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS','HT','HF','PB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
   stex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
@@ -422,7 +429,32 @@ if(gl){
   wtex=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,wtex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,WFW,WFH,0,gl.RED,gl.FLOAT,wf);
-  gl.uniform1i(U.WFT,2);gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(U.WFT,2);gl.uniform1i(U.HT,3);gl.uniform1i(U.HF,0);
+  gl.activeTexture(gl.TEXTURE3);{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
+    try{if(/hashtab/.test(location.search)||!hashSelfTest()){const r=rng(97531),tab=new Float32Array(65536);for(let i=0;i<tab.length;i++)tab[i]=r();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,256,256,0,gl.RED,gl.FLOAT,tab);hashTab=tab;gl.useProgram(pr);gl.uniform1i(U.HF,1);console.info('contours: GPU hash fallback on');}}catch(e){console.warn(e);}
+    gl.useProgram(pr);}
+  gl.activeTexture(gl.TEXTURE0);
+}
+function hashSelfTest(){
+  const C=[[0,0],[1,0],[0,1],[17,5],[250,399],[4093,77],[-3,8],[-41,-7],[1200,3300],[65535,2],[77777,1],[5,123456],[399,401],[812,6],[-1,-1],[3000,3001]];
+  const fs=`#version 300 es
+precision highp float;precision highp int;out vec4 o;uniform ivec2 TC[16];
+${HASHGLSL}
+void main(){int i=int(gl_FragCoord.x);float v=hashI(TC[i]);o=vec4(v,fract(v*255.),0.,1.);}`;
+  const mk=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);return x;};
+  const p2=gl.createProgram();gl.attachShader(p2,mk(gl.VERTEX_SHADER,VS));gl.attachShader(p2,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p2);
+  if(!gl.getProgramParameter(p2,gl.LINK_STATUS))return false;
+  gl.useProgram(p2);const loc=gl.getUniformLocation(p2,'TC');gl.uniform2iv(loc,new Int32Array(C.flat()));
+  const fb=gl.createFramebuffer(),rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,16,1);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,rb);
+  gl.viewport(0,0,16,1);gl.drawArrays(gl.TRIANGLES,0,3);
+  const px=new Uint8Array(64);gl.readPixels(0,0,16,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(rb);gl.deleteProgram(p2);
+  let bad=0;C.forEach((c,i)=>{if(Math.abs(px[i*4]-hash(c[0],c[1])*255)>1.6)bad++;});
+  return bad<=2;
 }
 
 /* ---------- state ---------- */
@@ -460,7 +492,7 @@ const ts=reduced?.2:1;
 
 /* ---------- terrain math (mirrors the shader) ---------- */
 const fract=x=>x-Math.floor(x);
-function hash(ix,iy){const qx=Math.imul(ix|0,1597334673)>>>0,qy=Math.imul(iy|0,3812015801|0)>>>0;
+function hash(ix,iy){if(hashTab)return hashTab[((iy&255)<<8)|(ix&255)];const qx=Math.imul(ix|0,1597334673)>>>0,qy=Math.imul(iy|0,3812015801|0)>>>0;
   return (Math.imul((qx^qy)|0,1597334673)>>>0)/4294967295;}
 function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
   const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
@@ -552,7 +584,8 @@ function heightAt(x,y){
     const k=world.warp+bass*1.2*react;
     const h0=fbm(qx*1.4+wx*k,qy*1.4+wy*k);
     h=(h0+((1-Math.abs(h0*2-1))-h0)*world.ridge)*.9;
-    h-=world.island*(x*x+y*y)*.12;
+    const iy=H>W?y*Math.min(1,1.78*W/H):y;
+    h-=world.island*(x*x+iy*iy)*.12;
     h+=bass*.35*react*Math.exp(-r*r*1.2);
     h+=mid*.08*react*Math.sin(r*14-T*3);
     h+=hi*.025*react*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
