@@ -660,8 +660,8 @@ function writeWave(now){
   }
   wfLast=c;wfDirty=true;
 }
-function heightAt(x,y){
-  const bass=B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
+function heightAt(x,y,still=false){
+  const bass=still&&surface?0:B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
   const r=Math.hypot(x,y);let h;
   if(surface){
     h=surfAt(x,y);if(Number.isNaN(h))return NaN;
@@ -685,9 +685,23 @@ function heightAt(x,y){
     h+=hi*.025*react*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
   }
   const amp=surface?.06:.14,now=performance.now()/1000;
-  for(const u of pulses){const a=now-u.t;if(a<0||a>1.6)continue;const d=Math.hypot(x-u.x,y-u.y)-a*1.1,w=.05+a*.05;h+=u.s*react*amp*Math.exp(-d*d/(w*w))*(1-a/1.6);}
+  if(!still)for(const u of pulses){const a=now-u.t;if(a<0||a>1.6)continue;const d=Math.hypot(x-u.x,y-u.y)-a*1.1,w=.05+a*.05;h+=u.s*react*amp*Math.exp(-d*d/(w*w))*(1-a/1.6);}
   h+=gradeAt(x,y)*(26/N)*(1+bass*.4);
   return h;
+}
+
+/* nearest point to (x,y) where the drawn ground crosses thick contour k, within w; null if there isn't one */
+const DIRS=[[1,0],[0,1],[.7071,.7071],[.7071,-.7071]];
+function lineNear(x,y,k,w){
+  const n=6,f0=heightAt(x,y)*N/5-k;if(Number.isNaN(f0))return null;let best=null,bd=w;
+  for(const [dx,dy] of DIRS)for(const sg of [1,-1]){
+    let pv=f0,pr=0;
+    for(let i=1;i<=n;i++){const r=w*i/n;if(pr>=bd)break;const v=heightAt(x+dx*sg*r,y+dy*sg*r)*N/5-k;if(Number.isNaN(v))break;
+      if((pv<0)!==(v<0)){let a=pr,b=r,va=pv;for(let q=0;q<5;q++){const m=(a+b)/2,vm=heightAt(x+dx*sg*m,y+dy*sg*m)*N/5-k;if((vm<0)===(va<0)){a=m;va=vm;}else b=m;}
+        const d=(a+b)/2;if(d<bd){bd=d;best=[x+dx*sg*d,y+dy*sg*d];}break;}
+      pv=v;pr=r;}
+  }
+  return best;
 }
 
 /* ---------- LandXML surfaces ---------- */
@@ -1060,7 +1074,6 @@ function makeTerrainSynth(){
     if(song.tri){[0,2,4].forEach(j=>voice(t,songBase()+semiOf(d+j),yN,.075*soft));}
     else voice(t,songBase()+semiOf(d),yN,.15*soft);
   }
-  const prevMaj=new Array(LANES).fill(null),prevMin=new Array(LANES).fill(null);
   const marks=[];let curSec=-1;
   function band(sec,nsec){
     const mm=Math.min(W,H),ay=H/mm,fit=surface?surfFit():[0,-ay*.9,0,1.8*ay],top=fit[1]+fit[3],bh=fit[3]/nsec;
@@ -1087,20 +1100,22 @@ function makeTerrainSynth(){
         bassNote(tt,songBase()-24+r0+iv,Math.max(.09,dur));}
     }
     const mm=Math.min(W,H),ax=W/mm;
-    const x=-ax+(sIn+.5)/SWEEP*2*ax;
+    const x=-ax+(sIn+.5)/SWEEP*2*ax,sw=2*ax/SWEEP,xp=Math.max(-ax,x-sw);
     const [y0,bh]=band(sec,nsec);
-    if(sIn===0){prevMaj.fill(null);prevMin.fill(null);}
     const notes=[];let minorX=0,lvSum=0,lvN=0;
     for(let l=0;l<LANES;l++){
       const fr=(l+.5)/LANES,y=y0+fr*bh;
-      const h=heightAt(x,y);
-      if(Number.isNaN(h)){prevMin[l]=prevMaj[l]=null;continue;}
+      const h=heightAt(x,y,true);
+      if(Number.isNaN(h))continue;
       const lMin=Math.floor(h*N),lMaj=Math.floor(h*N/5);lvSum+=lMaj;lvN++;
-      if(prevMaj[l]!==null){
-        minorX+=Math.min(6,Math.abs(lMin-prevMin[l]));
-        if(lMaj!==prevMaj[l])notes.push({x,y,lv:Math.max(lMaj,prevMaj[l]),yN:fr});
+      const h0=heightAt(xp,y,true);if(Number.isNaN(h0))continue;
+      const pMin=Math.floor(h0*N),pMaj=Math.floor(h0*N/5);
+      minorX+=Math.min(6,Math.abs(lMin-pMin));
+      if(lMaj!==pMaj){
+        const k=Math.max(lMaj,pMaj);let a=xp,b=x;const up=h>h0; /* walk in on the line itself */
+        for(let i=0;i<12;i++){const m=(a+b)/2,hm=heightAt(m,y,true);if(Number.isNaN(hm))break;if((hm*N/5>=k)===up)b=m;else a=m;}
+        notes.push({x:(a+b)/2,y,lv:k,yN:fr});
       }
-      prevMin[l]=lMin;prevMaj[l]=lMaj;
     }
     const avg=lvN?lvSum/lvN:4,elev=Math.min(1,Math.max(0,avg/12));
     if(lvN)pf.frequency.setTargetAtTime(350+elev*2600,t,.25);
@@ -1111,7 +1126,7 @@ function makeTerrainSynth(){
     if(on('lead',sec)){
       const cap=song.tri?2:3;
       notes.sort((a,b)=>b.lv-a.lv);notes.length=Math.min(notes.length,cap);
-      for(const n of notes){pluck(tt,n.lv,n.yN,deg,s16i%4===0);hits.push({x:n.x,y:n.y,t:tt,lv:n.lv});}
+      for(const n of notes){pluck(tt,n.lv,n.yN,deg,s16i%4===0);hits.push({x:n.x,y:n.y,x0:n.x,y0:n.y,t:tt,lv:n.lv});}
     }
     if(on('hats',sec)&&minorX>0)hat(tt,Math.min(.16,.012*minorX));
     while(hits.length>16)hits.shift();
@@ -1662,7 +1677,7 @@ function frame(now){
     if(synth&&mode==='synth'){
       const mm=Math.min(W,H),ax=W/mm,ps=synth.pos();ph=-ax+ps.phase*2*ax;on=1;
       if(ps.nsec>1)pb=[ps.y0,ps.y1,1];songNow(ps);
-      hits.forEach((h,i)=>{Hbuf[i*4]=h.x;Hbuf[i*4+1]=h.y;Hbuf[i*4+2]=(ac.currentTime-h.t)/.75;Hbuf[i*4+3]=h.lv;});
+      hits.forEach((h,i)=>{const age=ac.currentTime-h.t;if(age>=0&&age<.75){const m=lineNear(h.x0,h.y0,h.lv,.12);if(m){h.x=m[0];h.y=m[1];}}Hbuf[i*4]=h.x;Hbuf[i*4+1]=h.y;Hbuf[i*4+2]=(ac.currentTime-h.t)/.75;Hbuf[i*4+3]=h.lv;});
     }else if(wfOn&&!surface&&mode){
       const mm=Math.min(W,H),ax=W/mm;
       if(wfMap&&audioEl){const d=audioEl.duration||trackDur||1;ph=-ax+(audioEl.currentTime/d)*2*ax;}else ph=-ax+wfPh*2*ax;on=1;
