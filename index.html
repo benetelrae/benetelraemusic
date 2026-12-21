@@ -777,7 +777,7 @@ const TRACKS={
 };
 function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(songEdited&&song?'-sg'+encSong():'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
-function parseHash(){const m=/^#seed-(\d{1,6})(?:-(?!bpm|trk|sg)([a-z]+)(\d?))?(?:-bpm(\d{2,3}))?(?:-sg([0-9a-z]{28}))?(?:-trk([a-z]+))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0,bpm:m[4]?Math.min(180,Math.max(60,+m[4])):null,sg:m[5]||null,trk:m[6]||null}:null;}
+function parseHash(){const m=/^#seed-(\d{1,6})(?:-(?!bpm|trk|sg)([a-z]+)(\d?))?(?:-bpm(\d{2,3}))?(?:-sg([0-9a-z]{28}t?))?(?:-trk([a-z]+))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0,bpm:m[4]?Math.min(180,Math.max(60,+m[4])):null,sg:m[5]||null,trk:m[6]||null}:null;}
 async function loadDemo(key,idx=0){
   if(SYNTH[key]){surfList=[];surfUnit='ft';$('surfPick').hidden=true;curDemo=key;curIdx=0;applySurface(synthSurface(key));return;}
   const opt=[...$('demoPick').options].find(o=>o.value===key),lbl=opt?opt.textContent:key;
@@ -846,14 +846,25 @@ const BASSPATS=[
 const ARPS={up:[0,1,2,3],down:[3,2,1,0],updown:[0,1,2,3,2,1],skip:[0,2,1,3]};
 let song=null,songLock=false,songEdited=false;
 const wrapD=(d,L)=>((d%L)+L)%L;
+const ARR={pad:['1111','1111','1011','0111','1101','1110'],lead:['1111','1111','1101','0111','1011','1110'],bass:['0111','1101','1111','0101','0011','1011'],
+  arp:['0011','0111','0101','0010','1010','0001','1101','0011'],kick:['0101','0111','1101','1111','0011','1011'],hats:['1111','0111','0101','1101','1011','0011']};
+function makeArr(r){
+  const pick=a=>a[Math.floor(r()*a.length)],bits=t=>[...t].map(Number),a={};
+  for(const k in ARR)a[k]=bits(pick(ARR[k]));
+  a.snare=a.kick.slice();{const on=[0,1,2,3].filter(i=>a.kick[i]),x=r();if(x<.4&&on.length>1)a.snare[on[0]]=0;else if(x<.55)a.snare=a.kick.map((v,i)=>i===3?1:v);}
+  for(let i=0;i<4;i++){if(!a.pad[i]&&!a.lead[i])a[r()<.5?'pad':'lead'][i]=1;
+    for(const k of ['hats','bass','arp']){if(VOICES.reduce((m,[v])=>m+a[v][i],0)>=3)break;a[k][i]=1;}}
+  a.kick[3]=a.bass[3]=a.lead[3]=1; /* always land the last section */
+  return a;
+}
 function makeSong(wd,n){
   const r=rng(n*40503+7),pick=a=>a[Math.floor(r()*a.length)],L=wd.scale.length;
   const A=wd.prog.slice(),B=r()<.5?A.slice():pick(PRESETS)[1].slice(),C=pick(PRESETS)[1].slice(),D=A.slice();
   if(r()<.5)D[3]=pick([4,3,6]);
-  const arr={pad:[1,1,1,1],lead:[1,1,1,1],bass:[0,1,1,1],arp:[0,0,1,1],kick:[0,1,0,1],snare:[0,1,0,1],hats:[1,1,1,1]};
-  if(r()<.4)arr.arp=[0,1,1,1];if(r()<.3)arr.kick=[0,1,1,1];if(r()<.3)arr.bass=[1,1,0,1];if(r()<.25)arr.hats=[0,1,1,1];
+  r();r();r();r(); /* keep the draw order: bass and arp picks below stay the same per seed */
+  const arr=makeArr(rng(n*7919+101));
   return{len:16,root:wd.root,mode:Math.max(0,MODES.findIndex(m=>m[0]===wd.modeName)),chords:[...A,...B,...C,...D].map(d=>wrapD(d,L)),arr,
-    bass:Math.floor(r()*BASSPATS.length),arp:pick(Object.keys(ARPS))};
+    bass:Math.floor(r()*BASSPATS.length),arp:pick(Object.keys(ARPS)),tri:0};
 }
 const songScale=()=>MODES[song.mode][1];
 const songBase=()=>52+((song.root-4+12)%12);
@@ -866,14 +877,14 @@ function chordName(d){
 function encSong(){
   const b36=v=>v.toString(36);
   const arr=VOICES.map(([k])=>b36(song.arr[k].reduce((m,v,i)=>m|(v?1<<i:0),0))).join('');
-  return ({4:'1',8:'2',16:'4'})[song.len]+b36(song.root)+song.mode+song.chords.map(String).join('')+arr+song.bass+Object.keys(ARPS).indexOf(song.arp);
+  return ({4:'1',8:'2',16:'4'})[song.len]+b36(song.root)+song.mode+song.chords.map(String).join('')+arr+song.bass+Object.keys(ARPS).indexOf(song.arp)+(song.tri?'t':'');
 }
 function decSong(str){
   try{
     const len={1:4,2:8,4:16}[str[0]],root=parseInt(str[1],36),mode=+str[2],ch=str.slice(3,19).split('').map(Number),ar=str.slice(19,26),bass=+str[26],arp=Object.keys(ARPS)[+str[27]];
     if(!len||!(root>=0&&root<12)||!MODES[mode]||ch.length!==16||ch.some(isNaN)||ar.length!==7||!BASSPATS[bass]||!arp)return null;
     const L=MODES[mode][1].length,arr={};VOICES.forEach(([k],i)=>{const m=parseInt(ar[i],36);arr[k]=[0,1,2,3].map(j=>m>>j&1);});
-    return{len,root,mode,chords:ch.map(d=>wrapD(d,L)),arr,bass,arp};
+    return{len,root,mode,chords:ch.map(d=>wrapD(d,L)),arr,bass,arp,tri:str[28]==='t'?1:0};
   }catch(_){return null;}
 }
 function makeWorld(n){
@@ -964,7 +975,7 @@ function applyFx(){
   fx.echoSend.gain.setTargetAtTime(e*.8,t,.05);
   fx.spaceSend.gain.setTargetAtTime(fxv.space/100*1.1,t,.05);
 }
-let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false,chords=false;
+let ac=null,master=null,an=null,data=null,mode=null,bufSrc=null,synth=null,muted=false;
 function ctx(){
   if(!ac){
     ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -1046,7 +1057,7 @@ function makeTerrainSynth(){
   function pluck(t,lv,yN,deg,strong){
     const L=Ln();let d=Math.max(0,Math.min(3*L-1,lv));if(strong)d=Math.max(0,snapToChord(d,deg));
     const soft=wd.pluckWave==='square'||wd.pluckWave==='sawtooth'?.7:1;
-    if(chords){[0,2,4].forEach(j=>voice(t,songBase()+semiOf(d+j),yN,.075*soft));}
+    if(song.tri){[0,2,4].forEach(j=>voice(t,songBase()+semiOf(d+j),yN,.075*soft));}
     else voice(t,songBase()+semiOf(d),yN,.15*soft);
   }
   const prevMaj=new Array(LANES).fill(null),prevMin=new Array(LANES).fill(null);
@@ -1098,7 +1109,7 @@ function makeTerrainSynth(){
       arpNote(tt,songBase()+(elev>.55?24:12)+semiOf(deg+tones[i]),elev);
     }
     if(on('lead',sec)){
-      const cap=chords?2:3;
+      const cap=song.tri?2:3;
       notes.sort((a,b)=>b.lv-a.lv);notes.length=Math.min(notes.length,cap);
       for(const n of notes){pluck(tt,n.lv,n.yN,deg,s16i%4===0);hits.push({x:n.x,y:n.y,t:tt,lv:n.lv});}
     }
@@ -1308,7 +1319,7 @@ $('goSynth').addEventListener('click',startSynth);
 $('goSilent').addEventListener('click',()=>{begin();setMode(null,'Silent');});
 $('bSynth').addEventListener('click',()=>{if(mode!=='synth')startSynth();else if(paused)togglePlay();});
 $('bPlay').addEventListener('click',togglePlay);
-$('bChords').addEventListener('click',()=>{chords=!chords;$('bChords').setAttribute('aria-pressed',String(chords));});
+$('bChords').addEventListener('click',()=>{song.tri=song.tri?0:1;songChanged();});
 $('file').addEventListener('change',e=>{playFile(e.target.files[0]);e.target.value='';});
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging');});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging');});
@@ -1388,7 +1399,7 @@ function renderSong(){
   const g=$('sgrid');if(!g)return;
   const L=songScale().length,nsec=song.len/4;
   document.querySelectorAll('.lens button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.len===song.len)));
-  $('keyPick').value=song.root;$('modePick').value=song.mode;$('bassPick').value=song.bass;$('arpPick').value=song.arp;$('songLock').checked=songLock;
+  $('keyPick').value=song.root;$('modePick').value=song.mode;$('bassPick').value=song.bass;$('arpPick').value=song.arp;$('songLock').checked=songLock;$('bChords').setAttribute('aria-pressed',String(!!song.tri));
   const frag=document.createDocumentFragment(),el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;};
   frag.append(el('div','rl','Section'));
   for(let sc=0;sc<4;sc++){
@@ -1442,7 +1453,7 @@ $('modePick').addEventListener('change',e=>{song.mode=+e.target.value;const L=so
 $('bassPick').addEventListener('change',e=>{song.bass=+e.target.value;songChanged();});
 $('arpPick').addEventListener('change',e=>{song.arp=e.target.value;songChanged();});
 $('songLock').addEventListener('change',e=>{songLock=e.target.checked;});
-$('songShuf').addEventListener('click',()=>{const keep={len:song.len,root:song.root,mode:song.mode};song=makeSong(world,1+Math.floor(Math.random()*1e6));Object.assign(song,keep);const L=songScale().length;song.chords=song.chords.map(d=>wrapD(d,L));songChanged();});
+$('songShuf').addEventListener('click',()=>{const keep={len:song.len,root:song.root,mode:song.mode,tri:song.tri};song=makeSong(world,1+Math.floor(Math.random()*1e6));Object.assign(song,keep);const L=songScale().length;song.chords=song.chords.map(d=>wrapD(d,L));songChanged();});
 $('songReset').addEventListener('click',()=>{song=makeSong(world,seed);songEdited=false;showTempo();writeHash();renderSong();});
 function setSongPanel(v){
   const was=!$('songp').hidden;if(was&&!v)overUI=false;
