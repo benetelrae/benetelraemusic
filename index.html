@@ -223,12 +223,12 @@ body.dragging #dropHint{display:grid}
 #tlc{flex:1 1 0;width:0;height:44px;min-width:120px;border-radius:8px;cursor:pointer;touch-action:none;display:block}
 #tlTime,#tlBpm{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 4px}
 #bLoop{min-height:44px;padding:0 12px}
-#xy{position:fixed;right:16px;bottom:calc(var(--barB,96px) + var(--tlH,0px));width:170px;height:170px;border-radius:14px;background:var(--panel);border:1px solid var(--edge);touch-action:none;cursor:crosshair;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#xy .lb{position:absolute;font-size:11px;color:var(--dim);pointer-events:none}
-#xy .dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid var(--acc);pointer-events:none;left:50%;top:100%;opacity:.5}
+#xy{position:fixed;right:16px;bottom:calc(var(--barB,96px) + var(--tlH,0px));--xy:clamp(170px,min(15vw,24vh),400px);width:var(--xy);height:var(--xy);border-radius:14px;background:var(--panel);border:1px solid var(--edge);touch-action:none;cursor:crosshair;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#xy .lb{position:absolute;font-size:clamp(11px,calc(var(--xy)*.05),18px);color:var(--dim);pointer-events:none}
+#xy .dot{position:absolute;--d:max(26px,calc(var(--xy)*.12));width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border-radius:50%;border:2px solid var(--acc);pointer-events:none;left:50%;top:100%;opacity:.5}
 #xy.act .dot{background:var(--acc);opacity:1}
 @media(max-width:700px){#vis{top:auto;bottom:calc(var(--barB,96px) + var(--tlH,0px));right:10px;left:10px;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
-  #xy{width:140px;height:140px;bottom:calc(var(--barB,96px) + var(--tlH,0px) + 62px)}#tlBpm{display:none}}
+  #xy{--xy:140px;bottom:calc(var(--barB,96px) + var(--tlH,0px) + 62px)}#tlBpm{display:none}}
 body.show #vis,body.show #tl,body.show #xy{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 body.show.peek #vis,body.show.peek #tl,body.show.peek #xy{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .5s}
 </style>
