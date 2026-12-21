@@ -31,7 +31,18 @@ header{position:fixed;top:14px;left:20px;pointer-events:none;font-weight:700;fon
 header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 </style>
 <canvas id="c"></canvas>
-<header>benetelrae<span>contours · study 15</span></header>
+<canvas id="plan" aria-hidden="true"></canvas>
+<style>
+#plan{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#tb{position:fixed;top:12px;right:14px;display:grid;grid-template-columns:auto auto;gap:2px 16px;padding:12px 16px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);pointer-events:none;font-size:12px;line-height:1.4;color:var(--dim)}
+#tb b{font-size:26px;line-height:1.1;color:var(--ink);letter-spacing:-.01em}
+#tb .nm{color:var(--ink);font-size:14px;font-weight:600}
+#tb svg{grid-column:2;grid-row:1/span 4;align-self:center;color:var(--ink)}
+#tb .sb{height:5px;border:1px solid var(--dim);border-top:0;margin-top:3px}
+@media(max-width:700px){#tb{display:none}}
+</style>
+<div id="tb" hidden aria-label="Title block"><b id="tbNo"></b><span class="nm" id="tbNm"></span><span id="tbIv"></span><span>Not for construction</span><svg width="34" height="46" viewBox="0 0 34 46" aria-hidden="true"><path d="M17 2 27 34 17 27 7 34z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 2 17 27 7 34z" fill="currentColor"/><text x="17" y="45" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">N</text></svg><span style="grid-column:1/-1"><span id="tbSc">100 ft</span><span class="sb" id="tbBar" style="display:block"></span></span></div>
+<header>benetelrae<span>contours · study 16</span></header>
 
 <style>
 #start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 50%,rgba(5,6,12,.15),rgba(5,6,12,.82))}
@@ -87,7 +98,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
 #tools .trk span{margin-left:auto;color:var(--dim);font-size:13px}
 #tools .trk[aria-pressed=true] span{color:inherit}
 #demoPick{padding:0 8px}
-#bSeedTerrain{justify-content:center}
+#bSeedTerrain,#bExport,#bPlan{justify-content:center}
+#bPlan[aria-pressed=true]{background:transparent;color:var(--acc);border-color:var(--acc)}
 .val{font-size:13px;color:var(--ink);min-width:3.5em;font-variant-numeric:tabular-nums}
 .legend{margin:0;padding:10px 0 0;border-top:1px solid var(--edge);list-style:none;font-size:13px;line-height:1.45;color:var(--dim);display:grid;gap:6px}
 .legend b{color:var(--ink);font-weight:600}
@@ -114,7 +126,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
   <select id="patPick" aria-label="Pattern">
     <option value="wf">Waveform (tracks)</option>
     <option value="map">Song map (tracks)</option>
-    <option value="0">Pattern: seed terrain</option>
+    <option value="0">Civil site</option>
+    <option value="hills">Abstract hills</option>
     <option value="1">Flower of Life (seed 1)</option>
     <option value="2">Triangles (seed 2)</option>
     <option value="3">Hexagram (seed 3)</option>
@@ -124,6 +137,7 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <option value="7">Ripple tank (seed 7)</option>
     <option value="8">Emanate (seed 8)</option>
   </select>
+  <button id="bPlan" aria-pressed="true" title="Contour labels, spot elevations and linework (N)">Plan notes</button>
   <div class="seedrow"><label for="bpmIn">BPM</label><input id="bpmIn" type="range" min="60" max="180" step="1" aria-label="Tempo in BPM"><span id="bpmVal" class="val"></span></div>
   <button id="bBpmReset" hidden>Back to the seed's tempo</button>
   <div class="ttl sub">Tracks</div>
@@ -149,7 +163,8 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     </select>
   </div>
   <select id="surfPick" aria-label="Surface" hidden></select>
-  <button id="bSeedTerrain" hidden>Back to patterns and terrain</button>
+  <button id="bSeedTerrain" hidden>Back to the seed's site</button>
+  <button id="bExport" title="Save the ground you see, grading included, as a LandXML TIN for Civil 3D">Export LandXML</button>
   <div id="surfInfo" class="seed" aria-live="polite"></div>
   <ul class="legend">
     <li><b>The sweeping line plays the map.</b></li>
@@ -157,7 +172,9 @@ header span{font-weight:400;color:var(--dim);font-size:14px;margin-left:10px}
     <li>Thin contours are hats, so steep ground gets busy.</li>
     <li>Every seed is its own world: ground, colour, key, tempo and groove.</li>
     <li><b>Song (P)</b> opens the pattern screen: 16 bars in four sections, each reading its own strip of the map. Set the chords, key and mode, and switch pads, bass, arp and drums on or off per section.</li>
+    <li>Seeds are civil sites: ponds, roads, pads, a quarry, a ballfield. Fill plays brighter, cut plays darker. N hides the plan notes.</li>
     <li>Load a LandXML surface to play real ground. The seed still sets the music.</li>
+    <li><b>Export LandXML</b> saves this ground, grading and all. Edit it in Civil 3D, load it back, and it plays your changes. Name any surface like MySong_i1_b100 to set the contour interval and the elevation of the lowest note.</li>
     <li>Found a good one? Copy link saves the seed, tempo and demo surface.</li>
     <li>Tracks paint a waveform landscape: bass along the middle, highs at the edges. Set BPM to the song's tempo and the sweeps line up.</li>
     <li>Seeds 1 to 8 are geometry: flower of life, triangles, hexagram, spiral, mandala, yantra, ripples, emanate.</li>
@@ -340,6 +357,25 @@ float hash(vec2 i){if(HF==1)return texelFetch(HT,ivec2(i)&255,0).r;return hashI(
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.5,n=0.;for(int i=0;i<4;i++){s+=a*noise(p);n+=a;p=p*2.03+vec2(1.7,9.2);a*=WA.w;}return s/n;}
+uniform vec2 SM;uniform int SN;uniform vec4 E0;uniform vec4 SP[88];
+/* civil sites: existing ground, then up to 22 pads and corridors, each daylighted at its own side slope */
+float site(vec2 p){
+  float z=E0.x+dot(E0.yz,p)+E0.w*(fbm(p*SM.y+Z)-.5);
+  for(int i=0;i<SN;i++){
+    vec4 a=SP[i*4],b=SP[i*4+1],c=SP[i*4+2],d=SP[i*4+3];float t,sl;
+    if(a.x<.5){
+      vec2 l=p-vec2(a.w,b.x);l=vec2(a.y*l.x+a.z*l.y,a.y*l.y-a.z*l.x);
+      vec2 q=abs(l)-b.yz+b.w;float e=max(length(max(q,0.))+min(max(q.x,q.y),0.)-b.w,0.);
+      t=c.x+dot(c.yz,clamp(l,-b.yz,b.yz));sl=d.x*e;
+    }else{
+      float u=a.y*p.x+a.z*p.y,v=a.y*p.y-a.z*p.x-a.w,ph=b.y*u+b.z,sp=b.x*b.y*cos(ph);
+      float dd=abs(v-b.x*sin(ph))/sqrt(1.+sp*sp),e=dd-b.w;
+      t=c.x+c.y*u+c.z*sin(.5*b.y*u+d.w)-c.w*min(dd,b.w)-d.z*clamp(e/max(d.y,1e-3),0.,1.);sl=d.x*max(e-d.y,0.);
+    }
+    z=clamp(z,t-sl,t+sl);
+  }
+  return z;
+}
 float surf(vec2 p){
   vec2 uv=(p-SX.xy)/SX.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){INS=0.;return 0.;}
@@ -395,6 +431,8 @@ float height(vec2 p){
     vec2 a=R/min(R.x,R.y);float w=(.008+.02*mid*RE)*MO;
     vec2 q=p+w*vec2(sin(p.y*7.+T*1.7)+.5*sin(p.y*13.-T*2.3),sin(p.x*5.-T*1.3));
     h=texture(WFT,(q+a)/(2.*a)).r*(1.15+bass*.35*RE)-.04+.04*MO*sin(p.x*2.2-T*.9)*cos(p.y*1.7+T*.6)+DF*.05;
+  }else if(SM.x>.5){
+    h=site(p)/26.*(1.+bass*.03*RE)+mid*.02*RE*sin(r*14.-T*3.)+.012*MO*sin(p.x*2.2-T*.9)*cos(p.y*1.7+T*.6);
   }else if(GM>0){
     h=geo(p,bass,mid,hi)+DF*.05;
   }else{
@@ -408,9 +446,9 @@ float height(vec2 p){
     h+=mid*.08*RE*sin(r*14.-T*3.);
     h+=hi*.025*RE*sin(p.x*38.+T*2.)*sin(p.y*41.-T*1.7);
   }
-  float amp=SG.x>.5?.06:.14;
+  float amp=SG.x>.5||SM.x>.5?.06:.14;
   for(int i=0;i<4;i++){vec4 u=PU[i];if(u.z<0.||u.z>1.6)continue;float d=length(p-u.xy)-u.z*1.1;float w=.05+u.z*.05;h+=u.w*RE*amp*exp(-d*d/(w*w))*(1.-u.z/1.6);}
-  h+=texture(GT,(p+2.5)/5.).r*(26./N)*(1.+bass*.4);
+  h+=texture(GT,(p+2.5)/5.).r*(SM.x>.5?1.+bass*.03*RE:(26./N)*(1.+bass*.4));
   return h;
 }
 vec3 pal(float t){
@@ -426,6 +464,7 @@ void main(){
   float fw=max(fwidth(lv),1e-4);
   float dm=abs(fract(lv-.5)-.5)/fw;
   float minor=(1.-smoothstep(.4,1.4,dm))*(1.-smoothstep(.35,.7,fw));
+  if(SM.x>.5||SG.x>.5)minor=max(minor,.75*smoothstep(.4,.75,fw));
   float li=lv/5.;float fwi=max(fwidth(li),1e-4);
   float dM=abs(fract(li-.5)-.5)/fwi;
   float major=(1.-smoothstep(.9,2.2,dM))*(1.-smoothstep(.3,.6,fwi));
@@ -503,7 +542,7 @@ if(gl){
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['R','T','B','GT','WFT','WF','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS','HT','HF','PB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  ['R','T','B','GT','WFT','WF','N','P','C','K','Z','PH','HH','WA','WB','S','SX','SG','SZ','PU','RE','FL','GM','DF','MO','PS','HT','HF','PB','SM','SN','E0','SP'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
   stex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stex);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
@@ -563,7 +602,7 @@ function stamp(px,py,amp,r){
     const dx=(i+.5)*cs-2.5-px,dy=(j+.5)*cs-2.5-py,k=j*GG+i;
     grade[k]=Math.max(-2.5,Math.min(2.5,grade[k]+amp*Math.exp(-(dx*dx+dy*dy)/r2)));
   }
-  gradeDirty=true;
+  gradeDirty=true;gradeVer++;
 }
 function gradeAt(x,y){
   const u=Math.max(0,Math.min(GG-1,(x+2.5)/5*GG-.5)),v=Math.max(0,Math.min(GG-1,(y+2.5)/5*GG-.5));
@@ -571,8 +610,29 @@ function gradeAt(x,y){
   const a=grade[k],b=grade[k+1],c=grade[k+GG],d=grade[k+GG+1];
   return (a+(b-a)*fx)+((c+(d-c)*fx)-(a+(b-a)*fx))*fy;
 }
-const clearGrade=()=>{grade.fill(0);gradeDirty=true;};
+const clearGrade=()=>{grade.fill(0);gradeDirty=true;gradeVer++;};
 const hits=[];
+let terr='site',site=null,siteIv=1,contN=26,planOn=true,gradeVer=0;
+const SITEIV=[2,1,.5,.25],FT=200; /* 1 map unit = 200 ft */
+function siteOn(){return terr==='site'&&GM===0&&!surface&&!wfOn&&!!site;}
+function gainNow(){return siteOn()?site.gain:world.gain;}
+function siteZ(x,y){
+  const S=site;let z=S.e[0]+S.e[1]*x+S.e[2]*y+S.e[3]*(fbm(x*S.freq+Z[0],y*S.freq+Z[1])-.5);
+  for(const q of S.prims){
+    const k=q.v;let t,sl;
+    if(k[0]<.5){
+      const dx=x-k[3],dy=y-k[4],lx=k[1]*dx+k[2]*dy,ly=k[1]*dy-k[2]*dx,qx=Math.abs(lx)-k[5]+k[7],qy=Math.abs(ly)-k[6]+k[7];
+      const e=Math.max(Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-k[7],0);
+      t=k[8]+k[9]*Math.max(-k[5],Math.min(k[5],lx))+k[10]*Math.max(-k[6],Math.min(k[6],ly));sl=k[12]*e;
+    }else{
+      const u=k[1]*x+k[2]*y,v=k[1]*y-k[2]*x-k[3],ph=k[5]*u+k[6],sp=k[4]*k[5]*Math.cos(ph);
+      const dd=Math.abs(v-k[4]*Math.sin(ph))/Math.sqrt(1+sp*sp),e=dd-k[7];
+      t=k[8]+k[9]*u+k[10]*Math.sin(.5*k[5]*u+k[15])-k[11]*Math.min(dd,k[7])-k[14]*Math.max(0,Math.min(1,e/Math.max(k[13],1e-3)));sl=k[12]*Math.max(e-k[13],0);
+    }
+    z=Math.min(Math.max(z,t-sl),t+sl);
+  }
+  return z;
+}
 let GM=0,drift=0,palS=0,motion=1;
 const PATTERNS=['','Flower of Life','Triangles','Hexagram','Golden spiral','Mandala','Yantra','Ripple tank','Emanate'];
 const pulses=[],Pbuf=new Float32Array(16);let react=1,bassAvg=.2,lastPulse=0,slowE=1,flashT=-99,lastBandsT=0;
@@ -589,7 +649,7 @@ function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
   const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
   const a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1);
   const ab=a+(b-a)*ux,cd=c+(d-c)*ux;return ab+(cd-ab)*uy;}
-function fbm(x,y){let s=0,a=.5,n=0;for(let i=0;i<4;i++){s+=a*noise(x,y);n+=a;x=x*2.03+1.7;y=y*2.03+9.2;a*=world.gain;}return s/n;}
+function fbm(x,y){let s=0,a=.5,n=0;for(let i=0;i<4;i++){s+=a*noise(x,y);n+=a;x=x*2.03+1.7;y=y*2.03+9.2;a*=gainNow();}return s/n;}
 function surfAt(x,y){
   const f=surfFit(),u=(x-f[0])/f[2],v=(y-f[1])/f[3];
   if(u<0||v<0||u>1||v>1)return NaN;
@@ -634,7 +694,7 @@ function wfAt(u,v){
 }
 const wfPeriod=()=>60/curBpm()*16;
 function setWave(v){
-  wfOn=v;wfMap=false;wf.fill(0);wfDirty=true;wfLast=-1;wfPh=0;
+  wfOn=v;wfMap=false;setupN();wf.fill(0);wfDirty=true;wfLast=-1;wfPh=0;
   if(typeof syncVis==='function')syncVis();
 }
 function writeWave(now){
@@ -661,7 +721,7 @@ function writeWave(now){
   wfLast=c;wfDirty=true;
 }
 function heightAt(x,y,still=false){
-  const bass=still&&surface?0:B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
+  const so=siteOn(),bass=still&&(surface||so)?0:B[0]+B[1]*.6,mid=(B[2]+B[3]+B[4])/3,hi=(B[5]+B[6]+B[7])/3;
   const r=Math.hypot(x,y);let h;
   if(surface){
     h=surfAt(x,y);if(Number.isNaN(h))return NaN;
@@ -670,6 +730,9 @@ function heightAt(x,y,still=false){
     const mm=Math.min(W,H),ax=W/mm,ay=H/mm,w=(.008+.02*mid*react)*motion;
     const qx=x+w*(Math.sin(y*7+T*1.7)+.5*Math.sin(y*13-T*2.3)),qy=y+w*Math.sin(x*5-T*1.3);
     h=wfAt((qx+ax)/(2*ax),(qy+ay)/(2*ay))*(1.15+bass*.35*react)-.04+.04*motion*Math.sin(x*2.2-T*.9)*Math.cos(y*1.7+T*.6)+drift*.05;
+  }else if(so){
+    h=siteZ(x,y)/26;
+    if(!still)h=h*(1+bass*.03*react)+mid*.02*react*Math.sin(r*14-T*3)+.012*motion*Math.sin(x*2.2-T*.9)*Math.cos(y*1.7+T*.6);
   }else if(GM>0){
     h=geoAt(x,y,bass,mid)+drift*.05;
   }else{
@@ -684,9 +747,9 @@ function heightAt(x,y,still=false){
     h+=mid*.08*react*Math.sin(r*14-T*3);
     h+=hi*.025*react*Math.sin(x*38+T*2)*Math.sin(y*41-T*1.7);
   }
-  const amp=surface?.06:.14,now=performance.now()/1000;
+  const amp=surface||so?.06:.14,now=performance.now()/1000;
   if(!still)for(const u of pulses){const a=now-u.t;if(a<0||a>1.6)continue;const d=Math.hypot(x-u.x,y-u.y)-a*1.1,w=.05+a*.05;h+=u.s*react*amp*Math.exp(-d*d/(w*w))*(1-a/1.6);}
-  h+=gradeAt(x,y)*(26/N)*(1+bass*.4);
+  h+=gradeAt(x,y)*(so?1+bass*.03*react:(26/N)*(1+bass*.4));
   return h;
 }
 
@@ -710,6 +773,8 @@ const INTERVALS=[.1,.2,.25,.5,1,2,2.5,5,10,20,25,50,100,200];
 const ui={right:250,bottom:56,barTop:innerHeight-84};
 function measureUI(){const t=$('tools').getBoundingClientRect(),b=$('bar').getBoundingClientRect();ui.right=t.right||250;ui.bottom=t.bottom||56;ui.barTop=b.height?b.top:innerHeight-84;
   document.documentElement.style.setProperty('--barB',(innerHeight-ui.barTop+8)+'px');const tl=$('tl');document.documentElement.style.setProperty('--tlH',tl&&!tl.hidden?(tl.offsetHeight+8)+'px':'0px');}
+/* what the playhead crosses: a surface's own width, or the whole screen: [left, width] */
+function sweepX(){if(surface){const f=surfFit();return[f[0],f[2]];}const ax=innerWidth/Math.min(innerWidth,innerHeight);return[-ax,2*ax];}
 function surfFit(){
   const s=surface,mm=Math.min(W,H),ax=W/mm,ay=H/mm,u=2*scale/mm;
   const side=!showMode&&innerWidth>700&&!$('tools').classList.contains('min')&&!$('tools').hidden;
@@ -771,7 +836,7 @@ function rasterize(sd){
 const fmtNum=v=>(+v.toFixed(2)).toLocaleString();
 function applyInterval(){
   const s=surface,iv=INTERVALS[ivIdx],big=iv*5;
-  s.zbase=Math.floor(s.zmin/big)*big-iv*.002;s.relief=Math.max(iv,s.zmax-s.zbase);N=s.relief/iv;
+  s.zbase=(s.tag?s.tag.b:Math.floor(s.zmin/big)*big)-iv*.002;s.relief=Math.max(iv,s.zmax-s.zbase);N=s.relief/iv;
   $('nVal').textContent=fmtNum(iv)+(surfUnit?' '+surfUnit:'');
 }
 const SYNTH={
@@ -789,7 +854,7 @@ let curDemo=null,curIdx=0,bpmOv=null,curTrk=null;
 const TRACKS={
   groove:{file:'audio/groove-on.mp3',title:'Groove On (Mix 2)',artist:'KORE',link:'https://soundcloud.com/kpm815',linkText:'KORE on SoundCloud'}
 };
-function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):'')+(bpmOv?'-bpm'+bpmOv:'')+(songEdited&&song?'-sg'+encSong():'')+(curTrk?'-trk'+curTrk:'');}
+function hashStr(){return'seed-'+seed+(curDemo?'-'+curDemo+(curIdx?curIdx+1:''):terr==='hills'&&!GM?'-hills':'')+(bpmOv?'-bpm'+bpmOv:'')+(songEdited&&song?'-sg'+encSong():'')+(curTrk?'-trk'+curTrk:'');}
 function writeHash(){const h='#'+hashStr();try{history.replaceState(null,'',h);}catch(_){try{location.hash=h;}catch(__){}}}
 function parseHash(){const m=/^#seed-(\d{1,6})(?:-(?!bpm|trk|sg)([a-z]+)(\d?))?(?:-bpm(\d{2,3}))?(?:-sg([0-9a-z]{28}t?))?(?:-trk([a-z]+))?$/.exec(location.hash||'');return m?{seed:+m[1],demo:m[2]||null,idx:m[3]?Math.max(0,+m[3]-1):0,bpm:m[4]?Math.min(180,Math.max(60,+m[4])):null,sg:m[5]||null,trk:m[6]||null}:null;}
 async function loadDemo(key,idx=0){
@@ -805,6 +870,8 @@ function applySurface(sf){
   const rel=Math.max(surface.synth?12:2,surface.zmax-surface.zmin);
   let best=0;INTERVALS.forEach((v,i)=>{if(Math.abs(Math.log(rel/v/25))<Math.abs(Math.log(rel/INTERVALS[best]/25)))best=i;});
   ivIdx=best;clearGrade();
+  const tg=/[_\s-]i(\d*\.?\d+)[_\s-]+b(-?\d*\.?\d+)/i.exec(surface.name);surface.tag=null;
+  if(tg&&+tg[1]>0){const iv=+tg[1];surface.tag={b:+tg[2]};let k=INTERVALS.findIndex(v=>Math.abs(v-iv)<1e-6);if(k<0){INTERVALS.push(iv);INTERVALS.sort((a,b)=>a-b);k=INTERVALS.indexOf(iv);}ivIdx=k;}
   if(gl){gl.bindTexture(gl.TEXTURE_2D,stex);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,surface.gw,surface.gh,0,gl.RED,gl.FLOAT,surface.grid);}
   const r=$('nRange');r.min=0;r.max=INTERVALS.length-1;r.step=1;r.value=ivIdx;$('nLbl').textContent='Interval';
   applyInterval();
@@ -814,7 +881,7 @@ function applySurface(sf){
 }
 function clearSurface(){
   surface=null;surfList=[];curDemo=null;curIdx=0;writeHash();if(started)setTimeout(measureUI,0);$('surfPick').hidden=true;$('bSeedTerrain').hidden=true;$('surfInfo').textContent='';
-  const r=$('nRange');r.min=10;r.max=60;r.step=1;r.value=26;N=26;$('nLbl').textContent='Contours';$('nVal').textContent='26';
+  setupN();showTempo();
 }
 async function loadSurfaceText(text,label,idx=0,demoKey=null){
   $('surfInfo').textContent='Reading '+label+'…';
@@ -912,9 +979,123 @@ function makeWorld(n){
     pluckWave:pick(WAVES),padWave:pick(['sawtooth','triangle','square']),delayBeats:pick([.75,.5,2/3,1])
   };
 }
+/* ---------- civil sites ---------- */
+const PCT=v=>v*2,SL=h=>FT/h,ft=v=>v/FT; /* percent grade, h:1 side slope, feet, all in map units */
+const SITES=[
+  ['Subdivision',s=>{
+    const rd=s.line({off:s.L(-.12,.12),A:s.L(.05,.15),k:s.L(1.2,2.2),hw:ft(16),dw:ft(8),dd:1.5,kind:'road',label:'MAIN ST'});
+    const u0=s.L(-.5,.5),sd=s.sg(),bz=rd.zAt(u0);
+    s.box({u:u0,v:rd.cAt(u0)+sd*.36,hx:ft(14),hy:.3,z:bz-1,ty:sd*PCT(-2),s:SL(3),kind:'road'});
+    s.box({u:u0,v:rd.cAt(u0)+sd*.74,hx:.2,hy:.2,rad:.2,z:bz-3,ty:sd*PCT(-1),s:SL(3),kind:'road',label:'CUL-DE-SAC'});
+    let n=0;
+    for(let u=-1.5;u<=1.5&&n<14;u+=.34)for(const d of [-1,1]){if(n>=14||(d===sd&&Math.abs(u-u0)<.36))continue;n++;
+      const v=rd.cAt(u)+d*.31;s.box({u,v,rot:rd.aAt(u),hx:.115,hy:.09,z:(s.zg(u,v)+rd.zAt(u)*2)/3+1.5,ty:d*PCT(1),s:SL(3),kind:'pad',label:'LOT '+n});}
+  }],
+  ['Commercial pad',s=>{
+    const z=s.zg(0,0),f=s.sg();
+    s.line({off:.86,A:.02,k:1,hw:ft(20),dw:ft(8),dd:1.5,kind:'road',label:'ACCESS RD'});
+    s.box({u:0,v:.05,hx:.95,hy:.52,rad:.06,z,tx:f*PCT(2),ty:PCT(1.5),s:SL(3),kind:'lot',lx:-f*.72,ly:-.7,label:'PARKING 2%'});
+    s.box({u:-f*.3,v:.14,hx:.38,hy:.22,z:z+2.5,s:SL(2),kind:'bldg',label:'BLDG A'});
+    s.box({u:f*.55,v:-.18,hx:.17,hy:.13,z:z+3,s:SL(2),kind:'bldg',label:'BLDG B'});
+    s.box({u:f*.3,v:.62,hx:ft(14),hy:.16,z:z+1,ty:PCT(2),s:SL(3),kind:'road'});
+    s.box({u:-f*1.05,v:-.66,hx:.36,hy:.17,rad:.1,z:z-3,s:SL(3),kind:'none'});
+    s.box({u:-f*1.05,v:-.66,hx:.24,hy:.08,rad:.06,z:z-11,s:SL(3),kind:'pond',label:'DET. POND'});
+  }],
+  ['Detention pond',s=>{
+    const z=s.zg(0,0),f=s.sg();
+    s.line({off:.78,A:.06,k:1.4,hw:ft(12),dw:ft(6),dd:1,kind:'road',label:'ACCESS'});
+    s.box({u:0,v:0,hx:.88,hy:.5,rad:.3,z:z+2,s:SL(3),kind:'berm'});
+    s.box({u:-f*.14,v:0,hx:.44,hy:.26,rad:.16,z:z-10,tx:f*PCT(-1),s:SL(3),kind:'pond',label:'WET POND'});
+    s.box({u:f*.62,v:0,hx:.09,hy:.18,rad:.07,z:z-5,s:SL(3),kind:'pond',label:'FOREBAY'});
+    s.line({th:.5*f,off:-.62,A:.05,k:2,hw:ft(4),cr:-10,dz:-3,s:SL(3),kind:'swale',label:'SWALE'});
+    s.box({u:f*1.3,v:-.5,hx:.2,hy:.15,z:s.zg(f*1.3,-.5)+1,s:SL(3),kind:'pad',label:'PUMP STA.'});
+  }],
+  ['Highway corridor',s=>{
+    const f=s.sg(),hw=s.line({off:s.L(-.1,.1),A:s.L(.1,.22),k:s.L(.8,1.3),hw:ft(46),cr:PCT(2),dw:ft(14),dd:4,s:SL(2),dz:s.L(4,9)*s.sg(),kind:'road',label:'STATE HWY'});
+    s.line({off:f*.62,A:s.L(.05,.1),k:1.5,hw:ft(14),dw:ft(8),dd:2,s:SL(2),kind:'road',label:'FRONTAGE RD'});
+    s.line({th:f*.42,off:-f*.12,A:.03,k:1,hw:ft(12),dw:ft(6),dd:1.5,s:SL(2),z0:hw.zAt(0)+2,g:0,B:0,kind:'road',label:'RAMP'});
+    for(const u of [-1.05,1.0]){const v=-f*.62;s.box({u,v,hx:.2,hy:.1,rad:.07,z:s.zg(u,v)-9,s:SL(3),kind:'pond',label:'BASIN'});}
+  }],
+  ['River and levee',s=>{
+    const f=s.sg(),o={off:s.L(-.12,.12),A:s.L(.14,.26),k:s.L(1.5,2.4),ph:s.L(0,6)};
+    const fp=s.line({...o,hw:.34,cr:PCT(-1),s:SL(3),dz:-10,g:s.sg()*PCT(.6),B:0,kind:'none',lo:.22,label:'FLOODPLAIN'});
+    s.line({...o,hw:.09,s:SL(2),z0:fp.v[8]-9,g:fp.v[9],B:0,cr:PCT(-1),kind:'river',label:'RIVER'});
+    s.line({...o,off:o.off+f*.46,hw:ft(6),s:SL(2.5),z0:fp.v[8]+9,g:fp.v[9],B:0,cr:0,kind:'road',label:'LEVEE'});
+    for(const u of [-1.1,-.3,.6]){const v=f*.88;s.box({u,v,hx:.2,hy:.1,z:fp.v[8]+4+s.L(0,4),s:SL(3),kind:'pad',label:'PAD'});}
+  }],
+  ['Earth dam',s=>{
+    const o={off:0,A:s.L(.05,.14),k:s.L(1,1.7),ph:s.L(0,6)},f=s.sg(),d=s.L(-.2,.2);
+    const vl=s.line({...o,hw:1.1,cr:PCT(-s.L(14,20)),s:SL(4),dz:-24,g:f*PCT(-1.5),B:0,kind:'none'});
+    s.line({...o,hw:ft(9),s:SL(2),z0:vl.v[8]-5,g:vl.v[9],B:0,cr:0,kind:'river',label:'STREAM'});
+    s.box({u:d,v:0,hx:ft(12),hy:1.2,z:vl.zAt(d)+34,s:SL(2.5),kind:'road',label:'DAM CREST'});
+    s.box({u:d,v:.62,hx:.3,hy:ft(14),z:vl.zAt(d)+27,tx:f*PCT(-6),s:SL(1.5),kind:'swale',label:'SPILLWAY'});
+    s.box({u:d+f*.75,v:-.25,hx:.16,hy:.1,z:vl.zAt(d)+4,s:SL(3),kind:'bldg',label:'POWERHOUSE'});
+  }],
+  ['Quarry',s=>{
+    const z=s.zg(0,0)+4,n=s.I(4,6),cx=s.L(-.15,.15);
+    s.box({u:cx,v:0,hx:1.12,hy:.78,rad:.3,z,s:SL(2),kind:'none'});
+    for(let i=0;i<n;i++)s.box({u:cx+i*.03,v:-i*.02,hx:1.0-.16*i,hy:.68-.105*i,rad:.22-.03*i,z:z-12*(i+1),tx:PCT(1),s:SL(.6),kind:i===n-1?'pond':'bench',label:i===n-1?'PIT FLOOR':i?'':'BENCH 1'});
+    s.box({u:cx-1.0,v:.1,hx:.42,hy:ft(12),z:z-10,tx:PCT(-12),s:SL(.8),kind:'road',label:'HAUL RD'});
+    s.box({u:1.45,v:.6,hx:.06,hy:.06,rad:.05,z:s.zg(1.45,.6)+26,s:SL(1.4),kind:'spot',label:'STOCKPILE'});
+  }],
+  ['Landfill',s=>{
+    const z=s.zg(0,0),n=s.I(3,4);
+    s.box({u:0,v:0,hx:1.2,hy:.84,rad:.25,z,tx:PCT(.6),s:SL(3),kind:'road',lx:0,ly:-.92,label:'PERIMETER RD'});
+    for(let i=0;i<n;i++)s.box({u:0,v:0,hx:.84-.225*i,hy:.6-.165*Math.min(i,3),rad:.16-.03*i,z:z+13*(i+1),ty:PCT(i===n-1?4:2),s:SL(3),kind:'bench',label:i===n-1?'CAP 4%':'LIFT '+(i+1)});
+    s.box({u:1.5,v:-.62,hx:.14,hy:.12,rad:.08,z:z-10,s:SL(3),kind:'pond',label:'LEACHATE'});
+    s.box({u:-1.5,v:.6,hx:.12,hy:.1,z:z+2,s:SL(3),kind:'bldg',label:'SCALE HSE'});
+  }],
+  ['Terraced walls',s=>{
+    const n=s.I(5,6),z=s.zg(0,0),st=s.L(8,11);
+    for(let i=0;i<n;i++)s.box({u:s.L(-.12,.12),v:-.75+1.5*i/(n-1),hx:s.L(.85,1.25),hy:.75/(n-1)-.018,rad:.02,z:z+(i-(n-1)/2)*st,ty:PCT(-1),tx:PCT(s.L(-1.5,1.5)),s:SL(.45),kind:'bench',label:'WALL '+(i+1)});
+    for(let i=0;i<n;i+=2){const u=s.L(-.6,.6),v=-.75+1.5*i/(n-1);s.box({u,v,hx:.22,hy:.08,z:z+(i-(n-1)/2)*st+1.5,s:SL(1),kind:'bldg',label:'UNIT '+'ABC'[i/2]});}
+    s.line({th:s.sg()*1.35,off:s.sg()*1.3,A:.05,k:1.5,hw:ft(12),dw:ft(6),dd:1,s:SL(2),kind:'road',label:'DRIVE'});
+  }],
+  ['Ballfield',s=>{
+    const z=s.zg(0,0),a=Math.PI/4;
+    s.box({u:0,v:.02,hx:.86,hy:.8,rad:.5,z:z+10,s:SL(3),kind:'berm',label:'SEATING BERM'});
+    s.box({u:0,v:.02,hx:.62,hy:.6,rad:.38,z,ty:PCT(1),s:SL(2.5),kind:'lot',lx:0,ly:.5,label:'OUTFIELD 1%'});
+    s.box({u:0,v:-.26,rot:a,hx:.17,hy:.17,rad:.03,z:z+.9,s:SL(4),kind:'pad',label:'INFIELD'});
+    s.box({u:0,v:-.26,hx:.02,hy:.02,rad:.02,z:z+3.2,s:SL(6),kind:'spot'});
+    for(const d of [-1,1])s.box({u:d*1.42,v:-.2,hx:.3,hy:.5,rad:.03,z:s.zg(d*1.42,-.2),ty:PCT(2),tx:PCT(d),s:SL(3),kind:'lot',label:'PARKING 2%'});
+    s.box({u:0,v:-.98,hx:.3,hy:.05,z:z+1,s:SL(3),kind:'bldg',label:'CLUBHOUSE'});
+  }]
+];
+function buildSite(n){
+  const r=rng(n*6151+17),L=(a,b)=>a+(b-a)*r(),def=SITES[Math.floor(r()*SITES.length)],th0=L(-.22,.22),ga=L(0,6.283),gs=PCT(L(2,5));
+  site={name:def[0],no:n,gain:.36,freq:L(.7,1.2),e:[0,gs*Math.cos(ga),gs*Math.sin(ga),L(34,62)],prims:[]};
+  const c0=Math.cos(th0),s0=Math.sin(th0),w=(u,v)=>[c0*u-s0*v,s0*u+c0*v],zg=(u,v)=>siteZraw(...w(u,v));
+  def[1]({L,I:(a,b)=>Math.floor(L(a,b+1)),sg:()=>r()<.5?-1:1,zg,
+    box(o){const [cx,cy]=w(o.u,o.v),a=th0+(o.rot||0);
+      const q={kind:o.kind,label:o.label,lx:o.lx,ly:o.ly,cx,cy,a,hx:o.hx,hy:o.hy,rad:o.rad||0,v:[0,Math.cos(a),Math.sin(a),cx, cy,o.hx,o.hy,o.rad||0, o.z,o.tx===undefined?PCT(.5):o.tx,o.ty===undefined?PCT(.5):o.ty,0, o.s||SL(3),0,0,0]};
+      site.prims.push(q);return q;},
+    line(o){const a=th0+(o.th||0),A=o.A||0,k=o.k||1,ph=o.ph===undefined?L(0,6.283):o.ph,off=o.off||0,ca=Math.cos(a),sa=Math.sin(a);
+      const cAt=u=>off+A*Math.sin(k*u+ph),at=u=>{const v=cAt(u);return siteZraw(ca*u-sa*v,sa*u+ca*v);};
+      let z0=o.z0,g=o.g,B2=o.B;if(z0===undefined){const a1=at(-1.4),a2=at(-.5),a3=at(.5),a4=at(1.4);if(g===undefined)g=Math.max(-PCT(6),Math.min(PCT(6),(a4-a1)/2.8*.85));z0=(a1+a2+a3+a4)/4+(o.dz||0);}
+      if(g===undefined)g=0;if(B2===undefined)B2=L(-4,4);const f2=L(0,6.283);
+      const q={kind:o.kind,label:o.label,lo:o.lo||0,a,off,A,k,ph,hw:o.hw,line:1,v:[1,ca,sa,off, A,k,ph,o.hw, z0,g,B2,o.cr===undefined?PCT(2):o.cr, o.s||SL(3),o.dw||0,o.dd||0,f2]};
+      q.cAt=cAt;q.zAt=u=>q.v[8]+q.v[9]*u+q.v[10]*Math.sin(.5*k*u+f2);q.aAt=u=>Math.atan(A*k*Math.cos(k*u+ph));
+      site.prims.push(q);return q;}
+  });
+  site.prims.length=Math.min(site.prims.length,22);
+  let lo=Infinity;for(let j=0;j<=24;j++)for(let i=0;i<=36;i++)lo=Math.min(lo,siteZraw(-1.8+i*.1,-.96+j*.08));
+  const b=Math.floor(lo/5)*5;site.e[0]-=b;site.prims.forEach(q=>{q.v[8]-=b;});
+  site.datum=100+5*Math.floor(r()*60);
+  site.u=new Float32Array(88*4);site.prims.forEach((q,i)=>site.u.set(q.v,i*16));
+}
+function siteZraw(x,y){const g=world.gain;world.gain=site.gain;const z=siteZ(x,y);world.gain=g;return z;}
+/* + fill, - cut, in feet, against the existing ground */
+function cutFill(x,y){const S=site;return siteZ(x,y)+gradeAt(x,y)*26-(S.e[0]+S.e[1]*x+S.e[2]*y+S.e[3]*(fbm(x*S.freq+Z[0],y*S.freq+Z[1])-.5));}
+/* the Contours slider: a real interval on sites and surfaces, a line count on everything else */
+function setupN(){
+  if(surface)return;
+  const r=$('nRange');
+  if(siteOn()){r.min=0;r.max=SITEIV.length-1;r.step=1;r.value=SITEIV.indexOf(siteIv);N=26/siteIv;$('nLbl').textContent='Interval';$('nVal').textContent=siteIv+' ft';}
+  else{r.min=10;r.max=60;r.step=1;r.value=contN;N=contN;$('nLbl').textContent='Contours';$('nVal').textContent=contN;}
+}
 function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
-  world=makeWorld(n);GM=n>=1&&n<=8?n:0;
+  world=makeWorld(n);GM=n>=1&&n<=8?n:0;buildSite(n);setupN();
   if(!songLock||!song){song=makeSong(world,n);songEdited=false;}
   else songEdited=true; /* kept song isn't this seed's own, so the link has to carry it */
   if(typeof renderSong==='function')renderSong();
@@ -926,7 +1107,7 @@ function setSeed(n,write){
 function baseBpm(){try{if(mode==='file'&&trackBpm)return trackBpm;}catch(_){}return world.bpm;}
 const curBpm=()=>bpmOv||baseBpm();
 function showTempo(){
-  $('seedInfo').textContent=(GM?PATTERNS[GM]+' · ':'')+NOTES[song.root]+' '+MODES[song.mode][0]+' · '+curBpm()+' BPM · '+world.drum.name+' · '+song.len+' bars';
+  $('seedInfo').textContent=(GM?PATTERNS[GM]+' · ':siteOn()?'C-'+seed+' '+site.name+' · ':'')+NOTES[song.root]+' '+MODES[song.mode][0]+' · '+curBpm()+' BPM · '+world.drum.name+' · '+song.len+' bars';
   $('bpmIn').value=curBpm();$('bpmVal').textContent=curBpm();$('bBpmReset').hidden=!bpmOv;
   try{if(ac)applyFx();}catch(_){}
 }
@@ -936,12 +1117,13 @@ function setBpm(v,write=true){
   clearTimeout(bpmTimer);bpmTimer=setTimeout(()=>{if(mode==='synth'){if(paused)restartOnPlay=true;else startSynth();}},180);
 }
 const reseed=n=>{setSeed(n,true);if(mode==='synth')startSynth();npSoon();};
-const startHash=parseHash();
+const startHash=parseHash();if(startHash&&startHash.demo==='hills')terr='hills';
 setSeed(startHash?startHash.seed:1+Math.floor(Math.random()*9999),false);
 if(startHash&&startHash.bpm)setBpm(startHash.bpm,false);
 if(startHash&&startHash.sg){const sg=decSong(startHash.sg);if(sg){song=sg;songEdited=true;showTempo();}}
 addEventListener('hashchange',()=>{
   const h=parseHash();if(!h)return;
+  {const t=h.demo==='hills'?'hills':'site';if(t!==terr){terr=t;setupN();showTempo();syncVis();}}
   if(h.seed!==seed)reseed(h.seed);
   if((h.bpm||null)!==bpmOv)setBpm(h.bpm,false);
   if(h.sg&&h.sg!==(songEdited?encSong():'')){const sg=decSong(h.sg);if(sg){song=sg;songEdited=true;showTempo();renderSong();}}
@@ -1076,7 +1258,7 @@ function makeTerrainSynth(){
   }
   const marks=[];let curSec=-1;
   function band(sec,nsec){
-    const mm=Math.min(W,H),ay=H/mm,fit=surface?surfFit():[0,-ay*.9,0,1.8*ay],top=fit[1]+fit[3],bh=fit[3]/nsec;
+    const ay=innerHeight/Math.min(innerWidth,innerHeight),fit=surface?surfFit():[0,-ay*.9,0,1.8*ay],top=fit[1]+fit[3],bh=fit[3]/nsec;
     return[top-(sec+1)*bh,bh];
   }
   function sched(stepAbs,t){
@@ -1100,7 +1282,7 @@ function makeTerrainSynth(){
         bassNote(tt,songBase()-24+r0+iv,Math.max(.09,dur));}
     }
     const mm=Math.min(W,H),ax=W/mm;
-    const x=-ax+(sIn+.5)/SWEEP*2*ax,sw=2*ax/SWEEP,xp=Math.max(-ax,x-sw);
+    const [sx,sww]=sweepX(),x=sx+(sIn+.5)/SWEEP*sww,xp=Math.max(sx,x-sww/SWEEP);
     const [y0,bh]=band(sec,nsec);
     const notes=[];let minorX=0,lvSum=0,lvN=0;
     for(let l=0;l<LANES;l++){
@@ -1126,7 +1308,7 @@ function makeTerrainSynth(){
     if(on('lead',sec)){
       const cap=song.tri?2:3;
       notes.sort((a,b)=>b.lv-a.lv);notes.length=Math.min(notes.length,cap);
-      for(const n of notes){pluck(tt,n.lv,n.yN,deg,s16i%4===0);hits.push({x:n.x,y:n.y,x0:n.x,y0:n.y,t:tt,lv:n.lv});}
+      for(const n of notes){pluck(tt,n.lv,siteOn()?Math.max(0,Math.min(1,n.yN+cutFill(n.x,n.y)/30)):n.yN,deg,s16i%4===0);hits.push({x:n.x,y:n.y,x0:n.x,y0:n.y,t:tt,lv:n.lv});}
     }
     if(on('hats',sec)&&minorX>0)hat(tt,Math.min(.16,.012*minorX));
     while(hits.length>16)hits.shift();
@@ -1292,7 +1474,7 @@ let showMode=false,npNext=0,npHide=0,nowPlaying=null,peekTimer=0,overUI=false;
 function showNP(now){
   let t,a;
   if(mode==='file'&&nowPlaying){t=nowPlaying.title;a=nowPlaying.artist||'';}
-  else if(mode==='synth'){t='Seed '+seed;a=NOTES[world.root]+' '+world.modeName+' · '+curBpm()+' BPM'+(surface?' · '+surface.name:'');}
+  else if(mode==='synth'){t=siteOn()?'C-'+seed+' · '+site.name:'Seed '+seed;a=NOTES[world.root]+' '+world.modeName+' · '+curBpm()+' BPM'+(surface?' · '+surface.name:'');}
   else return;
   $('npT').textContent=t;$('npA').textContent=a;
   $('npC').textContent=mode==='file'&&nowPlaying&&nowPlaying.link?nowPlaying.link.replace(/^https?:\/\//,''):'';
@@ -1383,7 +1565,7 @@ $('bCut').addEventListener('click',()=>setCut(true));
 $('bClear').addEventListener('click',clearGrade);
 $('bSeed').addEventListener('click',newSeed);
 $('brush').addEventListener('input',e=>{brush=+e.target.value/100;});
-$('nRange').addEventListener('input',e=>{if(surface){ivIdx=+e.target.value;applyInterval();}else{N=+e.target.value;$('nVal').textContent=N;}});
+$('nRange').addEventListener('input',e=>{if(surface){ivIdx=+e.target.value;applyInterval();}else if(siteOn()){siteIv=SITEIV[+e.target.value];setupN();}else{contN=N=+e.target.value;$('nVal').textContent=N;}});
 $('pal').addEventListener('change',e=>{P=+e.target.value;document.body.classList.toggle('survey',P===2);document.body.classList.toggle('mono',P===3);});
 $('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').setAttribute('aria-pressed',String(muted));
   if(outGain)outGain.gain.setTargetAtTime(muted?0:1,ac.currentTime,.03);});
@@ -1399,12 +1581,101 @@ addEventListener('keydown',e=>{
   if(/^[0-9]$/.test(k)){setVis(k==='9'?'wf':k);return;}
   if(k==='v'){const order=VIS.map(v=>v[0]).filter(v=>mode==='file'||(v!=='wf'&&v!=='map')).filter(v=>v!=='map'||songGrid);const i=order.indexOf(curVis());setVis(order[(i+1)%order.length]);return;}
   if(k==='b'){flashNow();return;}
+  if(k==='n'){setPlan(!planOn);return;}
   if(k==='q'){const o=['auto','sharp','fast'];setQuality(o[(o.indexOf(quality)+1)%3]);return;}
   if(k==='l'){toggleLoop();return;}
   if(k==='arrowright'||k==='arrowleft'){if(audioEl&&mode==='file'){e.preventDefault();seekBars(k==='arrowright'?1:-1);}return;}
   if(k==='c')clearGrade();else if(k==='m')$('bMute').click();else if(k==='s')newSeed();
   else if(k==='p')setSongPanel($('songp').hidden);
   else if(k==='h')$('bChords').click();else if(k==='r')setCut(false);else if(k==='x')setCut(true);
+});
+
+/* ---------- plan notes: labels, spot elevations, linework ---------- */
+let planKey='',planAt=0;
+function planTick(now){
+  const so=siteOn(),show=so&&planOn;
+  const key=show?[site.no,innerWidth,innerHeight,N,P,gradeVer,document.fonts?document.fonts.status:''].join():'off';
+  if(key===planKey||now-planAt<.18)return;planKey=key;planAt=now;drawPlan(show);
+}
+function drawPlan(show){
+  const c=$('plan'),dpr=Math.min(2,devicePixelRatio||1),iw=innerWidth,ih=innerHeight,g=c.getContext('2d');
+  $('tb').hidden=!show||mode==='file';
+  if(!show){c.width=c.height=1;return;}
+  c.width=Math.round(iw*dpr);c.height=Math.round(ih*dpr);g.scale(dpr,dpr);
+  const u=Math.min(iw,ih)/2,X=x=>iw/2+x*u,Y=y=>ih/2-y*u,ax=iw/2/u,ay=ih/2/u,fs=Math.max(10.5,Math.min(16,ih/88));
+  const surv=P===2,ink=surv?'rgba(60,28,8,.92)':'rgba(255,255,255,.92)',halo=surv?'rgba(243,235,217,.92)':'rgba(4,5,10,.82)',soft=surv?'rgba(60,28,8,.6)':'rgba(255,255,255,.55)';
+  $('tbNo').textContent='C-'+site.no;$('tbNm').textContent=site.name;$('tbIv').textContent='Contour interval '+siteIv+' ft';$('tbBar').style.width=u*.5+'px';$('tbSc').textContent='100 ft';
+  if(u*.5>170){$('tbBar').style.width=u*.25+'px';$('tbSc').textContent='50 ft';}
+  const font=(w,k=1)=>w+' '+fs*k+'px "Space Grotesk",system-ui,sans-serif';
+  const taken=[],clear=(x,y,w,h)=>{for(const t of taken)if(Math.abs(x-t[0])<(w+t[2])/2&&Math.abs(y-t[1])<(h+t[3])/2)return false;return true;};
+  const text=(t,x,y,a,f)=>{g.save();g.translate(x,y);g.rotate(a);g.font=f;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=fs*.42;g.strokeStyle=halo;g.strokeText(t,0,0);g.fillStyle=ink;g.fillText(t,0,0);g.restore();};
+  const elev=(x,y)=>site.datum+heightAt(x,y,true)*26;
+  /* linework */
+  for(const q of site.prims){
+    if(q.kind==='none'||q.kind==='spot'||q.kind==='bench')continue;
+    g.lineWidth=q.kind==='bldg'?2:1.2;g.strokeStyle=q.kind==='bldg'?ink:soft;g.setLineDash(q.kind==='pad'||q.kind==='berm'?[6,4]:q.kind==='pond'?[2,4]:[]);
+    if(q.line){
+      const off=(d,dash,lw)=>{g.beginPath();g.setLineDash(dash);g.lineWidth=lw;let first=true;const ca=Math.cos(q.a),sa=Math.sin(q.a);
+        for(let t=-3;t<=3;t+=.02){const sp=q.A*q.k*Math.cos(q.k*t+q.ph),n=Math.hypot(1,sp),uu=t-d*sp/n,vv=q.off+q.A*Math.sin(q.k*t+q.ph)+d/n,x=X(ca*uu-sa*vv),y=Y(sa*uu+ca*vv);first?g.moveTo(x,y):g.lineTo(x,y);first=false;}g.stroke();};
+      if(q.kind==='road'){off(q.hw,[],1.2);off(-q.hw,[],1.2);off(0,[16,4,3,4],1);}else off(0,q.kind==='river'?[14,4,2,4,2,4]:[8,4],1.2);
+    }else{
+      g.save();g.translate(X(q.cx),Y(q.cy));g.rotate(-q.a);g.beginPath();const w=q.hx*u,h=q.hy*u,r=Math.min(q.rad*u,w,h);
+      if(g.roundRect)g.roundRect(-w,-h,2*w,2*h,r);else g.rect(-w,-h,2*w,2*h);g.stroke();
+      if(q.kind==='bldg'){g.clip();g.lineWidth=.7;g.globalAlpha=.5;g.beginPath();for(let t=-w-h;t<w+h;t+=9){g.moveTo(t-h,h);g.lineTo(t+h,-h);}g.stroke();}
+      g.restore();
+    }
+  }
+  g.setLineDash([]);
+  /* names and spot elevations */
+  const names=new Set();
+  for(const q of site.prims){
+    if(!q.label||names.has(q.label))continue;
+    let x,y,a=0;
+    if(q.line){const ca=Math.cos(q.a),sa=Math.sin(q.a);let t=null;for(const c2 of [.55,-.55,.9,-.9,.2]){const tt=c2*ax,v=q.cAt(tt)+q.lo,xx=ca*tt-sa*v,yy=sa*tt+ca*v;if(Math.abs(xx)<ax*.9&&yy<ay*.8&&yy>-ay*.72&&clear(X(xx),Y(yy),fs*q.label.length*.8,fs*2)){t=tt;break;}}
+      if(t===null)continue;const v=q.cAt(t)+q.lo;x=ca*t-sa*v;y=sa*t+ca*v;a=-(q.a+q.aAt(t));while(a>Math.PI/2)a-=Math.PI;while(a<-Math.PI/2)a+=Math.PI;}
+    else{const lx=(q.lx||0)*q.hx,ly=(q.ly||0)*q.hy,ca=Math.cos(q.a),sa=Math.sin(q.a);x=q.cx+ca*lx-sa*ly;y=q.cy+sa*lx+ca*ly;if(q.kind==='berm')y+=q.hy*.93;if(q.ly===-.92)a=-q.a;}
+    if(q.kind==='bench'&&q.label!=='CAP 4%'){x=q.cx-q.hx*Math.cos(q.a)*.8;y=q.cy-q.hx*Math.sin(q.a)*.8;}
+    if(Math.abs(x)>ax*.97||Math.abs(y)>ay*.97)continue;
+    const px=X(x),py=Y(y),z=elev(x,y),w=fs*Math.max(q.label.length*.66,5),spot=!q.line&&q.kind!=='berm'&&!a;
+    if(!clear(px,py,w,fs*(spot?2.8:1.8)))continue;
+    taken.push([px,py,w,fs*(spot?2.8:1.8)]);names.add(q.label);
+    text(q.label,px,py-(spot?fs*.62:0),a,font(700,.92));
+    if(spot)text((q.kind==='bldg'?'FF ':q.kind==='pond'?'BOT ':'+ ')+z.toFixed(1),px,py+fs*.62,0,font(500,.92));
+  }
+  /* index contour labels, turned along the line, reading uphill side up where they can */
+  const big=siteIv*5,lw=fs*3,cand=[];
+  for(let j=0;j<9;j++){const y=-ay*.84+j*ay*1.68/8;let pz=null,pxx=0;for(let x=-ax*.95;x<=ax*.95;x+=.02){const z=elev(x,y)/big;if(pz!==null&&Math.floor(z)!==Math.floor(pz)&&Math.abs(z-pz)<1){const k=Math.max(Math.floor(z),Math.floor(pz)),t=(k-pz)/(z-pz);cand.push([pxx+(x-pxx)*t,y,k*big]);}pz=z;pxx=x;}}
+  let n=0;
+  for(let i=0;i<cand.length&&n<34;i++){const [x,y,z]=cand[(i*37)%cand.length],e=.012,gx=(elev(x+e,y)-elev(x-e,y))/(2*e),gy=(elev(x,y+e)-elev(x,y-e))/(2*e),gm=Math.hypot(gx,gy);
+    if(gm<4||big/gm*u<fs*1.7)continue;
+    const px=X(x),py=Y(y);if(!clear(px,py,lw*3.2,fs*6))continue;
+    let a=Math.atan2(gx,gy);while(a>Math.PI/2)a-=Math.PI;while(a<-Math.PI/2)a+=Math.PI;
+    taken.push([px,py,lw,fs*1.6]);n++;text(String(Math.round(z*100)/100),px,py,a,font(700,.88));}
+}
+function setPlan(v){planOn=v;$('bPlan').setAttribute('aria-pressed',String(v));}
+$('bPlan').addEventListener('click',()=>setPlan(!planOn));
+
+/* ---------- LandXML export: the ground on screen as a TIN Civil 3D can open ---------- */
+function exportXML(){
+  const mm=Math.min(innerWidth,innerHeight),ax=innerWidth/mm,ay=innerHeight/mm,so=siteOn(),NX=128,NY=96;
+  let x0,y0,w,h,sc,ox,oy,iv,b,name,unit='ft';
+  if(surface){const f=surfFit(),s=surface;[x0,y0,w,h]=f;sc=(s.x1-s.x0)/w;ox=s.x0;oy=s.y0;iv=INTERVALS[ivIdx];b=Math.round((s.zbase+iv*.002)*1000)/1000;unit=surfUnit;name=s.name.replace(/[_\s-]+i\d*\.?\d+[_\s-]+b-?\d*\.?\d+.*$/i,'');}
+  else{x0=-ax;w=2*ax;y0=-ay*.9;h=1.8*ay;sc=FT;ox=oy=5000;iv=Math.round(26/N*1e4)/1e4;b=so?site.datum:100;name=so?'C-'+seed:(GM?PATTERNS[GM].replace(/\s+/g,'-'):'Seed-'+seed);}
+  name=(name+'_i'+iv+'_b'+b).replace(/[<>&"'\/\\]/g,'-');
+  const id=new Int32Array((NX+1)*(NY+1)),P2=[],F2=[];let n=0;
+  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){
+    const x=x0+Math.max(1e-6,Math.min(1-1e-6,i/NX))*w,y=y0+Math.max(1e-6,Math.min(1-1e-6,j/NY))*h,hh=heightAt(x,y,true);
+    if(Number.isNaN(hh))continue;id[j*(NX+1)+i]=++n;
+    const z=surface?surface.zbase+hh*surface.relief:b+hh*26;
+    P2.push('<P id="'+n+'">'+(oy+j/NY*h*sc).toFixed(3)+' '+(ox+i/NX*w*sc).toFixed(3)+' '+z.toFixed(3)+'</P>');}
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k=j*(NX+1)+i,A=id[k],B2=id[k+1],C=id[k+NX+1],D=id[k+NX+2];
+    if(A&&B2&&C)F2.push('<F>'+A+' '+B2+' '+C+'</F>');if(B2&&D&&C)F2.push('<F>'+B2+' '+D+' '+C+'</F>');}
+  const d=new Date().toISOString(),un=unit==='m'?'<Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars"/>':'<Imperial areaUnit="squareFoot" linearUnit="foot" volumeUnit="cubicYard" temperatureUnit="fahrenheit" pressureUnit="inchHG"/>';
+  return{name,xml:'<?xml version="1.0" encoding="UTF-8"?>\n<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.landxml.org/schema/LandXML-1.2 http://www.landxml.org/schema/LandXML-1.2/LandXML-1.2.xsd" version="1.2" date="'+d.slice(0,10)+'" time="'+d.slice(11,19)+'" readOnly="false" language="English">\n<Units>'+un+'</Units>\n<Application name="benetelrae contours" version="1"/>\n<Surfaces>\n<Surface name="'+name+'" desc="'+name+'">\n<Definition surfType="TIN">\n<Pnts>\n'+P2.join('\n')+'\n</Pnts>\n<Faces>\n'+F2.join('\n')+'\n</Faces>\n</Definition>\n</Surface>\n</Surfaces>\n</LandXML>\n'};
+}
+$('bExport').addEventListener('click',()=>{
+  const e=exportXML(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([e.xml],{type:'application/xml'}));a.download=e.name+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('surfInfo').textContent='Saved '+e.name+'.xml. Keep the surface name in Civil 3D: _i is the contour interval, _b is the elevation of the lowest note.';
 });
 
 /* ---------- song panel ---------- */
@@ -1481,9 +1752,9 @@ $('songClose').addEventListener('click',()=>setSongPanel(false));
 renderSong();
 
 /* ---------- track mode: visuals, timeline, analysis, XY pad ---------- */
-const VIS=[['wf','Waveform'],['map','Song map'],['0','Terrain'],['1','Flower'],['2','Triangles'],['3','Hexagram'],['4','Spiral'],['5','Mandala'],['6','Yantra'],['7','Ripples'],['8','Emanate']];
-{const v=$('vis');VIS.forEach(([k,l])=>{const b=document.createElement('button');b.dataset.v=k;b.textContent=l;b.setAttribute('aria-pressed','false');b.title=k==='wf'?'Paint the song as it plays (9)':k==='map'?'The whole track as one landscape':k==='0'?'Seed terrain (0)':'Pattern '+k+' ('+k+')';b.addEventListener('click',()=>setVis(k));v.append(b);});}
-function curVis(){return wfOn?(wfMap?'map':'wf'):String(GM);}
+const VIS=[['wf','Waveform'],['map','Song map'],['0','Site'],['hills','Hills'],['1','Flower'],['2','Triangles'],['3','Hexagram'],['4','Spiral'],['5','Mandala'],['6','Yantra'],['7','Ripples'],['8','Emanate']];
+{const v=$('vis');VIS.forEach(([k,l])=>{const b=document.createElement('button');b.dataset.v=k;b.textContent=l;b.setAttribute('aria-pressed','false');b.title=k==='wf'?'Paint the song as it plays (9)':k==='map'?'The whole track as one landscape':k==='0'?'Civil site (0)':k==='hills'?'Abstract hills':'Pattern '+k+' ('+k+')';b.addEventListener('click',()=>setVis(k));v.append(b);});}
+function curVis(){return wfOn?(wfMap?'map':'wf'):!GM&&terr==='hills'?'hills':String(GM);}
 function syncVis(){
   const c=curVis();const pk=$('patPick');if(pk)pk.value=c;
   document.querySelectorAll('#vis button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===c));if(b.dataset.v==='map')b.disabled=!songGrid;});
@@ -1492,15 +1763,17 @@ function setVis(v){
   if(surface)clearSurface();
   if(v==='wf'){setWave(true);}
   else if(v==='map'){if(!songGrid){syncVis();return;}setWave(true);wfMap=true;wf.set(songGrid);wfDirty=true;}
-  else{if(wfOn)setWave(false);const n=+v;
-    if(mode==='file'){GM=n;showTempo();}
-    else if(n>=1&&n<=8)reseed(n);else if(GM)newSeed();}
+  else{const n=+v||0;if(v==='0')terr='site';else if(v==='hills')terr='hills';
+    if(wfOn)setWave(false);
+    if(mode==='file')GM=n;
+    else if(n>=1&&n<=8)reseed(n);else if(GM)newSeed();
+    setupN();showTempo();writeHash();}
   syncVis();
 }
 function syncTrackUI(){
   const f=mode==='file';$('vis').hidden=!f;$('tl').hidden=!(f&&audioEl);
   if(!f&&wfMap)setWave(false);
-  $('bSong').hidden=f;if(f)setSongPanel(false);
+  planKey='';$('bSong').hidden=f;if(f)setSongPanel(false);
   syncVis();syncLoop();if(started)measureUI();drawOverview();
 }
 const fmtT=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');};
@@ -1667,6 +1940,7 @@ function frame(now){
   writeWave(now/1000);
   trackTick();
   songPulse();
+  planTick(now/1000);
   if(drag&&last)stamp(last.x,last.y,drag.s*dt*.7,brush);
   if(gl&&pr){
     if(wfDirty){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,wtex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,WFW,WFH,gl.RED,gl.FLOAT,wf);gl.activeTexture(gl.TEXTURE0);wfDirty=false;}
@@ -1675,7 +1949,7 @@ function frame(now){
     let ph=0,on=0;
     let pb=[0,0,0];
     if(synth&&mode==='synth'){
-      const mm=Math.min(W,H),ax=W/mm,ps=synth.pos();ph=-ax+ps.phase*2*ax;on=1;
+      const mm=Math.min(W,H),ax=W/mm,ps=synth.pos(),sx=sweepX();ph=sx[0]+ps.phase*sx[1];on=1;
       if(ps.nsec>1)pb=[ps.y0,ps.y1,1];songNow(ps);
       hits.forEach((h,i)=>{const age=ac.currentTime-h.t;if(age>=0&&age<.75){const m=lineNear(h.x0,h.y0,h.lv,.12);if(m){h.x=m[0];h.y=m[1];}}Hbuf[i*4]=h.x;Hbuf[i*4+1]=h.y;Hbuf[i*4+2]=(ac.currentTime-h.t)/.75;Hbuf[i*4+3]=h.lv;});
     }else if(wfOn&&!surface&&mode){
@@ -1687,6 +1961,7 @@ function frame(now){
     gl.uniform1f(U.N,N);gl.uniform1i(U.P,P);
     gl.uniform4f(U.C,hover.x,hover.y,started?hover.on:0,brush);gl.uniform1f(U.K,cutMode?-1:1);
     gl.uniform1f(U.WF,wfOn&&!surface?1:0);gl.uniform1i(U.GM,GM);gl.uniform1f(U.DF,drift);gl.uniform1f(U.MO,motion);gl.uniform1f(U.PS,palS);gl.uniform2f(U.Z,Z[0],Z[1]);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,world.gain);gl.uniform4f(U.WB,world.island,world.hue,world.flow,0);if(surface){const f=surfFit();gl.uniform4f(U.SX,f[0],f[1],f[2],f[3]);gl.uniform4f(U.SG,1,surface.gw,surface.gh,0);gl.uniform2f(U.SZ,surface.zbase,surface.relief);}else gl.uniform4f(U.SG,0,1,1,0);
+    {const so=siteOn();gl.uniform2f(U.SM,so?1:0,site.freq);if(so){gl.uniform1i(U.SN,site.prims.length);gl.uniform4fv(U.E0,site.e);gl.uniform4fv(U.SP,site.u);gl.uniform4f(U.WA,world.freq,world.warp,world.ridge,site.gain);}}
     gl.uniform2f(U.PH,ph,on);gl.uniform4f(U.PB,pb[0],pb[1],pb[2],0);gl.uniform4fv(U.HH,Hbuf);
     const nowS=performance.now()/1000;Pbuf.fill(0);for(let i=0;i<4;i++)Pbuf[i*4+2]=-1;
     pulses.forEach((u,i)=>{Pbuf[i*4]=u.x;Pbuf[i*4+1]=u.y;Pbuf[i*4+2]=nowS-u.t;Pbuf[i*4+3]=u.s;});
