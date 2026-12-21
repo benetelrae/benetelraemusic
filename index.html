@@ -891,6 +891,7 @@ function setSeed(n,write){
   seed=n;Z=[fract(n*.6180339887)*400,fract(n*.4142135623)*400];
   world=makeWorld(n);GM=n>=1&&n<=8?n:0;
   if(!songLock||!song){song=makeSong(world,n);songEdited=false;}
+  else songEdited=true; /* kept song isn't this seed's own, so the link has to carry it */
   if(typeof renderSong==='function')renderSong();
   if(typeof syncVis==='function')syncVis();
   $('seedIn').value=n;bpmOv=null;
