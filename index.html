@@ -208,6 +208,9 @@ body.dragging #dropHint{display:grid}
     <option value="2">Survey</option>
     <option value="3">Mono</option>
   </select>
+  <select id="qPick" aria-label="Resolution" title="Resolution: Sharp renders at full screen resolution; Auto drops resolution only if the frame rate suffers (Q)">
+    <option value="auto">Res: Auto</option><option value="sharp">Res: Sharp</option><option value="fast">Res: Fast</option>
+  </select>
   <button id="bFull" title="Full screen show mode (F)"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span id="fullLbl">Full screen</span></button>
   <button id="bXY" aria-pressed="false" aria-controls="xy" title="XY effects pad: drag for filter and echo, let go to snap back">FX pad</button>
   <button id="bMute" aria-pressed="false">Mute</button>
@@ -508,7 +511,9 @@ if(gl){
   gl.activeTexture(gl.TEXTURE3);{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
     for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]])gl.texParameteri(gl.TEXTURE_2D,k,v);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,new Float32Array([0]));
-    try{if(/hashtab/.test(location.search)||!hashSelfTest()){const r=rng(97531),tab=new Float32Array(65536);for(let i=0;i<tab.length;i++)tab[i]=r();
+    try{const ok=hashSelfTest();if(/debug/.test(location.search)){const di=gl.getExtension('WEBGL_debug_renderer_info'),pf=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT),pi=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_INT);
+      setTimeout(()=>{$('err').textContent='GPU: '+(di?gl.getParameter(di.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))+' · hash test '+(ok?'pass':'FAIL')+' · highp float '+pf.precision+' bits · highp int '+pi.rangeMax+' bits · dpr '+devicePixelRatio+(/hashtab/.test(location.search)?' · table on':'');},0);}
+      if(/hashtab/.test(location.search)||!ok){const r=rng(97531),tab=new Float32Array(65536);for(let i=0;i<tab.length;i++)tab[i]=r();
       gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,256,256,0,gl.RED,gl.FLOAT,tab);hashTab=tab;gl.useProgram(pr);gl.uniform1i(U.HF,1);console.info('contours: GPU hash fallback on');}}catch(e){console.warn(e);}
     gl.useProgram(pr);}
   gl.activeTexture(gl.TEXTURE0);
@@ -533,11 +538,13 @@ void main(){int i=int(gl_FragCoord.x);float v=hashI(TC[i]);o=vec4(v,fract(v*255.
 }
 
 /* ---------- state ---------- */
-const MAXPX=2.1e6;
-const pickCap=()=>Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(MAXPX/Math.max(1,innerWidth*innerHeight)));
+let quality='auto';try{quality=localStorage.getItem('contoursQ')||'auto';}catch(_){}
+const QS={fast:{dpr:1,px:1.4e6,slow:24},auto:{dpr:2,px:3.7e6,slow:30},sharp:{dpr:3,px:8.3e6,slow:1e9}};
+const pickCap=()=>{const q=QS[quality]||QS.auto;return Math.min(window.devicePixelRatio||1,q.dpr,Math.sqrt(q.px/Math.max(1,innerWidth*innerHeight)));};
+const minScale=()=>quality==='fast'?.25:Math.min(scaleCap,Math.max(.75,scaleCap*.6));
 let scaleCap=pickCap(),scale=scaleCap,W=0,H=0;
 function resize(){W=Math.max(1,Math.round(innerWidth*scale));H=Math.max(1,Math.round(innerHeight*scale));cv.width=W;cv.height=H;if(gl)gl.viewport(0,0,W,H);}
-addEventListener('resize',()=>{scaleCap=pickCap();scale=Math.min(scale,scaleCap);if(scale<scaleCap*.5)scale=scaleCap*.5;resize();});resize();
+addEventListener('resize',()=>{scaleCap=pickCap();scale=Math.min(scale,scaleCap);if(scale<minScale())scale=minScale();resize();});resize();
 
 const B=new Float32Array(8).fill(.12);
 const Hbuf=new Float32Array(64);
@@ -1356,6 +1363,7 @@ addEventListener('keydown',e=>{
   if(/^[0-9]$/.test(k)){setVis(k==='9'?'wf':k);return;}
   if(k==='v'){const order=VIS.map(v=>v[0]).filter(v=>mode==='file'||(v!=='wf'&&v!=='map')).filter(v=>v!=='map'||songGrid);const i=order.indexOf(curVis());setVis(order[(i+1)%order.length]);return;}
   if(k==='b'){flashNow();return;}
+  if(k==='q'){const o=['auto','sharp','fast'];setQuality(o[(o.indexOf(quality)+1)%3]);return;}
   if(k==='l'){toggleLoop();return;}
   if(k==='arrowright'||k==='arrowleft'){if(audioEl&&mode==='file'){e.preventDefault();seekBars(k==='arrowright'?1:-1);}return;}
   if(k==='c')clearGrade();else if(k==='m')$('bMute').click();else if(k==='s')newSeed();
@@ -1561,6 +1569,8 @@ async function analyzeTrack(getBuf){
 let xyPrev=null;
 function setXY(v){$('xy').hidden=!v;$('bXY').setAttribute('aria-pressed',String(v));if(started)measureUI();}
 $('bXY').addEventListener('click',()=>setXY($('xy').hidden));
+function setQuality(q){quality=QS[q]?q:'auto';$('qPick').value=quality;try{localStorage.setItem('contoursQ',quality);}catch(_){}scaleCap=pickCap();scale=scaleCap;ema=16;fastFor=0;resize();}
+$('qPick').value=quality;$('qPick').addEventListener('change',e=>setQuality(e.target.value));
 {const pad=$('xy'),dot=pad.querySelector('.dot');let act=false;
   const apply=e=>{const r=pad.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
     dot.style.left=x*100+'%';dot.style.top=y*100+'%';
@@ -1605,8 +1615,8 @@ function frame(now){
   const dt=Math.min(.1,(now-prev)/1000);prev=now;T+=dt*ts;
   {let e=0;for(let i=0;i<8;i++)e+=B[i];e/=8;drift+=dt*ts*motion;palS+=dt*ts*motion*(.02+.22*e*react);}
   ema=ema*.95+dt*1000*.05;
-  if(ema>24&&scale>.25){scale*=.82;resize();ema=16;fastFor=0;}
-  else if(ema<18.5&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>3){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
+  if(ema>(QS[quality]||QS.auto).slow&&scale>minScale()){scale=Math.max(minScale(),scale*.85);resize();ema=16;fastFor=0;}
+  else if(ema<20&&scale<scaleCap*.98){fastFor+=dt;if(fastFor>2){scale=Math.min(scaleCap,scale*1.12);resize();fastFor=0;}}
   else fastFor=0;
   bands(now/1000);
   writeWave(now/1000);
